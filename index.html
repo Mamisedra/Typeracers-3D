@@ -1424,7 +1424,10 @@ function attachCarModel(template, color, mesh, body, glass, wheelNames) {
     mesh.add(pivot);
     return wheel;
   });
-  const radius = new THREE.Box3().setFromObject(wheels[0]).getSize(new THREE.Vector3()).y / 2;
+  // un rayon par roue (la roue arrière d'une moto est plus grande que l'avant) : c'est lui qui règle la vitesse de rotation
+  const radii = wheels.map((wheel) => new THREE.Box3().setFromObject(wheel).getSize(new THREE.Vector3()).y / 2);
+  wheels.forEach((wheel, i) => { wheel.userData.radius = radii[i]; });
+  const radius = radii[0];
   const paintMeshes = [];
   bodyNode.traverse((node) => { if (node.isMesh && node.material.name === 'paint') paintMeshes.push(node); });
   // seules les roues avant des voitures (wheel_fl, wheel_fr) braquent ; la roue avant d'un deux-roues reste dans l'axe
@@ -1585,7 +1588,7 @@ function updateCarView(view, time, dt) {
     car.heading + fishtail,
     Math.atan2(ground(cosHeading, -sinHeading) - ground(-cosHeading, sinHeading), 2) - (punctured ? 0.07 : 0),
   );
-  for (const wheel of view.wheels) wheel.rotation.x += (car.speed * dt) / view.radius;
+  for (const wheel of view.wheels) wheel.rotation.x += (car.speed * dt) / (wheel.userData.radius ?? view.radius);
   view.rearLeftWheel.scale.y = punctured ? 0.6 : 1;
 
   const elapsed = Math.max(dt, 0.001);

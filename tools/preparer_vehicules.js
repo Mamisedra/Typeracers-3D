@@ -9,6 +9,7 @@
 //    Le carénage rouge de la moto devient le matériau « paint » (repeint à la couleur du joueur par le jeu) ;
 //  - sépare les roues en nœuds `wheel_f` / `wheel_r` centrés sur leur axe (ils tournent dans le jeu) ;
 //  - la vitre devient un matériau « glass » à alpha simple (plus de KHR_materials_transmission, qui coûte une passe de rendu).
+// dette: moto à 46 000 triangles (une voiture en a ≈ 6 000), ni décimation ni LOD | reprise: si la fluidité chute avec 4 motos ou plus en course
 // Étape suivante, à lancer sur la sortie : node tools/compresser_modeles.js sortie.glb
 const fs = require('node:fs');
 const path = require('node:path');
@@ -86,11 +87,12 @@ function loadWorld(file, { Matrix4, Vector3 }) {
 // ---------- texture du châssis de la moto : BMP 24 ou 32 bits ----------
 function readBmp(file) {
   const b = fs.readFileSync(file);
-  const off = b.readUInt32LE(10), w = b.readInt32LE(18), h = b.readInt32LE(22), bpp = b.readUInt16LE(28);
+  const off = b.readUInt32LE(10), w = b.readInt32LE(18), signedH = b.readInt32LE(22), bpp = b.readUInt16LE(28);
+  const h = Math.abs(signedH), topDown = signedH < 0; // sips écrit ses BMP de haut en bas (hauteur négative)
   const row = (w * (bpp / 8) + 3) & ~3;
-  return { w, h, at: (u, v) => {
-    const x = Math.min(w - 1, Math.max(0, Math.floor((u % 1 + 1) % 1 * w))), y = Math.min(h - 1, Math.max(0, Math.floor((v % 1 + 1) % 1 * h)));
-    const o = off + (h - 1 - y) * row + x * (bpp / 8); // glTF : v=0 en haut ; BMP : ligne du bas en premier
+  return { at: (u, v) => {
+    const x = Math.min(w - 1, Math.floor(((u % 1) + 1) % 1 * w)), y = Math.min(h - 1, Math.floor(((v % 1) + 1) % 1 * h)); // glTF : v=0 en haut
+    const o = off + (topDown ? y : h - 1 - y) * row + x * (bpp / 8);
     return [b[o + 2], b[o + 1], b[o]];
   } };
 }

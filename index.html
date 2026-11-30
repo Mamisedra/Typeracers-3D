@@ -5,6 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rallye Nova</title>
 <link rel="icon" href="data:,">
+<link rel="modulepreload" href="/vendor/three/build/three.module.js">
+<link rel="preload" as="fetch" crossorigin href="assets/hdri/sky_1k.hdr">
+<link rel="preload" as="fetch" crossorigin href="assets/models/voiture_buggy.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/voiture_coupe.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/voiture_pickup.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/voiture_rallye.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/pilote.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/spectateur_0.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/spectateur_1.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/spectateur_2.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/spectateur_3.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/spectateur_4.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/spectateur_5.glb">
 <style>
   @font-face { font-family: "Barlow Condensed"; font-weight: 500; src: url(/vendor/fonts/barlow-condensed-latin-500-normal.woff2) format("woff2"); }
   @font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url(/vendor/fonts/barlow-condensed-latin-600-normal.woff2) format("woff2"); }
@@ -484,6 +497,7 @@ new RGBELoader().load('assets/hdri/sky_1k.hdr', (sky) => {
   sky.mapping = THREE.EquirectangularReflectionMapping;
   scene.background = sky;
   scene.environment = sky;
+  if (activeMap) warmUp(); // les shaders compilés sans environnement seraient à refaire
 });
 const gltfLoader = new GLTFLoader();
 const spectators = [];
@@ -511,9 +525,32 @@ function drawOnCanvas(width, height, draw) {
 
 const textureLoader = new THREE.TextureLoader();
 
+const surfaceSuffixes = ['diff', 'nor', 'rough'];
+const surfaceUrl = (name, suffix) => `assets/textures/${name}_${suffix}_1k.jpg`;
+const surfaceImages = new Map(); // url -> promesse de l'image décodée, partagée entre les cartes
+
+function loadSurfaceImage(url) {
+  if (!surfaceImages.has(url)) {
+    surfaceImages.set(url, textureLoader.loadAsync(url).then((loaded) => loaded.image).catch((error) => {
+      surfaceImages.delete(url);
+      console.error(error);
+    }));
+  }
+  return surfaceImages.get(url);
+}
+
 function loadSurface(name, repeatX, repeatY) {
   const load = (suffix, colorSpace) => {
-    const texture = textureLoader.load(`assets/textures/${name}_${suffix}_1k.jpg`);
+    const texture = new THREE.Texture();
+    let alive = true;
+    texture.addEventListener('dispose', () => { alive = false; });
+    // texture vide tout de suite, image et envoi au GPU dès qu'elle est lue (comme TextureLoader, sans relire le fichier)
+    loadSurfaceImage(surfaceUrl(name, suffix)).then((image) => {
+      if (!image || !alive) return;
+      texture.image = image;
+      texture.needsUpdate = true;
+      renderer.initTexture(texture);
+    });
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.repeat.set(repeatX, repeatY);
     texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -781,7 +818,7 @@ function buildTrackside() {
   const group = decor;
   group.add(markers, bodies, heads);
 
-  Promise.all(Array.from({ length: 6 }, (_, i) => loadModel(`spectateur_${i}`))).then((gltfs) => {
+  Promise.all(spectatorNames.map(loadModel)).then((gltfs) => {
     const models = gltfs.filter(Boolean);
     if (group !== decor || !models.length) return;
     for (const { scene: model } of models) cutOutMaterials(model);
@@ -798,7 +835,10 @@ function buildTrackside() {
       const casters = [];
       spectator.traverse((node) => {
         node.layers.set(crowdLayer);
-        if (node.isMesh) casters.push(node);
+        if (node.isMesh) {
+          casters.push(node);
+          node.userData.shared = true;
+        }
       });
       const mixer = new THREE.AnimationMixer(spectator);
       const action = mixer.clipAction(animations[Math.floor(Math.random() * animations.length)]);
@@ -808,6 +848,7 @@ function buildTrackside() {
       group.add(spectator);
     }
     group.remove(bodies, heads);
+    warmUp();
   });
 }
 
@@ -1036,13 +1077,14 @@ let decor = null;
 function disposeDecor(root) {
   root.traverse((node) => {
     if (!node.isMesh) return;
+    if (node.isSkinnedMesh) node.skeleton.dispose();
+    if (node.userData.shared) return; // géométrie, matériaux et textures du modèle en cache : gardés sur le GPU
     node.geometry.dispose();
     for (const material of [node.material].flat()) {
       for (const texture of [material.map, material.normalMap, material.roughnessMap]) texture?.dispose();
       material.dispose();
     }
     if (node.isInstancedMesh) node.dispose();
-    if (node.isSkinnedMesh) node.skeleton.dispose();
   });
 }
 
@@ -1072,6 +1114,19 @@ function applyMap(name) {
   buildStartArch();
   buildTrackside();
   map.scenery();
+  warmUp();
+}
+
+// Compile les shaders et envoie les textures au GPU maintenant, pas à la première image où l'on s'en sert.
+// Appelé après la construction du décor, puis une fois les spectateurs posés (leurs modèles arrivent en asynchrone).
+function warmUp() {
+  renderer.compileAsync(scene, camera).catch(() => {});
+  scene.traverse((node) => {
+    if (!node.isMesh) return;
+    for (const material of [node.material].flat()) {
+      for (const texture of [material.map, material.normalMap, material.roughnessMap]) if (texture?.image) renderer.initTexture(texture);
+    }
+  });
 }
 
 function buildNameLabel(name) {
@@ -1196,7 +1251,33 @@ function cutOutMaterials(model, alphaTest = 0.5) {
   return model;
 }
 
-const loadModel = (name) => gltfLoader.loadAsync(`assets/models/${name}.glb`).catch(() => null);
+let chosenMap = 'foret';
+try { chosenMap = localStorage.getItem('map') || chosenMap; } catch {}
+if (!maps[chosenMap]) chosenMap = 'foret';
+const chosenMapData = maps[chosenMap];
+
+const modelCache = new Map(); // nom -> promesse du glTF ; les clones se font à part (cloneSkinned, clone)
+function loadModel(name) {
+  if (!modelCache.has(name)) {
+    modelCache.set(name, gltfLoader.loadAsync(`assets/models/${name}.glb`).catch(() => {
+      modelCache.delete(name); // un échec n'est pas gardé : le prochain appel réessaie
+      return null;
+    }));
+  }
+  return modelCache.get(name);
+}
+
+const treeNames = ['pin', 'epicea', 'bouleau1', 'bouleau2', 'bouleau4'];
+const farTreeNames = ['pin_loin', 'epicea_loin', 'bouleau2_loin'];
+const cactusNames = ['cactus_0', 'cactus_1'];
+const spectatorNames = Array.from({ length: 6 }, (_, i) => `spectateur_${i}`);
+
+// Tout part en parallèle dès maintenant : les await qui suivent ne font plus que récupérer des promesses déjà lancées.
+[...Object.keys(carStyles).map((key) => `voiture_${key}`), 'pilote', ...spectatorNames, ...treeNames.map((n) => `arbre_${n}`), ...farTreeNames.map((n) => `arbre_${n}`), ...cactusNames].forEach(loadModel);
+for (const name of [chosenMapData.ground[0], chosenMapData.road, ...(chosenMapData.sidewalk ? ['concrete_pavement', 'brick_wall_001', 'concrete_tile_facade'] : [])]) {
+  for (const suffix of surfaceSuffixes) loadSurfaceImage(surfaceUrl(name, suffix));
+}
+
 const carTemplates = Object.fromEntries(await Promise.all(Object.keys(carStyles).map(async (key) => [key, (await loadModel(`voiture_${key}`))?.scene])));
 const pilotModel = (await loadModel('pilote'))?.scene;
 const loadTrees = async (names) => (await Promise.all(names.map((name) => loadModel(`arbre_${name}`))))
@@ -1205,9 +1286,9 @@ const loadTrees = async (names) => (await Promise.all(names.map((name) => loadMo
     cutOutMaterials(scene, 0.2).traverse((node) => { if (node.isMesh) node.material.side = THREE.DoubleSide; });
     return scene;
   });
-const treeTemplates = await loadTrees(['pin', 'epicea', 'bouleau1', 'bouleau2', 'bouleau4']);
-const farTreeTemplates = await loadTrees(['pin_loin', 'epicea_loin', 'bouleau2_loin']);
-const cactusTemplates = (await Promise.all(['cactus_0', 'cactus_1'].map(loadModel))).filter(Boolean).map(({ scene }) => {
+const treeTemplates = await loadTrees(treeNames);
+const farTreeTemplates = await loadTrees(farTreeNames);
+const cactusTemplates = (await Promise.all(cactusNames.map(loadModel))).filter(Boolean).map(({ scene }) => {
   scene.traverse((node) => {
     if (!node.isMesh) return;
     const spines = node.material.name.startsWith('Cactus_spines_01');
@@ -1620,9 +1701,6 @@ function chooseSkin(choice) {
   showSkinChoices();
 }
 
-let chosenMap = 'foret';
-try { chosenMap = localStorage.getItem('map') || chosenMap; } catch {}
-if (!maps[chosenMap]) chosenMap = 'foret';
 
 function showMapChoices() {
   for (const button of element('mapChoices').children) markSelected(button, button.dataset.map === chosenMap);

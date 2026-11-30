@@ -30,6 +30,7 @@ const CONFIG = {
   trottinette: {
     scale: 0.97, // 1,2 m de long et de haut à l'origine -> 1,16 m de long, guidon à 1,18 m (Xiaomi réelle : 1,08 x 1,14 m)
     lift: 0.07,
+    dropBox: [0.06, 0.115, -0.25, -0.2, 0.15], // [x0, x1, z0, z1, ymax] : la petite béquille sous l'arrière du plateau, soudée au maillage du cadre (pas un composant à part)
     drop: ['Xiaomi_0'], // la pastille du logo
     wheelMeshes: ['Black_0', 'Metallic_0'], // pneus et disque du moteur-roue
     wheelCylinderTest: true, // + les composants connexes d'autres maillages entièrement dans le disque d'une roue
@@ -288,6 +289,13 @@ async function main([kind, source, out, photo]) {
     const before = tris.length;
     tris.splice(0, tris.length, ...tris.filter((t, i) => !stand(t, i)));
     console.log('béquille retirée :', before - tris.length, 'triangles');
+  }
+
+  if (cfg.dropBox) {
+    const [x0, x1, z0, z1, y1] = cfg.dropBox;
+    const before = tris.length;
+    tris.splice(0, tris.length, ...tris.filter((t) => t.part !== 'body' || ![t.a, t.b, t.c].every((p) => p[0] >= x0 && p[0] <= x1 && p[2] >= z0 && p[2] <= z1 && p[1] <= y1)));
+    console.log('béquille retirée (boîte) :', before - tris.length, 'triangles');
   }
 
   // jette l'invisible (la vitre reste : elle est dessinée par-dessus). Les roues restent entières : elles tournent, et le haut du pneu caché sous le garde-boue

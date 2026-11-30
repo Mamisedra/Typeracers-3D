@@ -1,0 +1,282 @@
+#!/usr/bin/env node
+// Prépare la moto et la trottinette du jeu à partir des GLB Sketchfab (CC BY 4.0, voir les crédits d'index.html).
+// Usage : node tools/preparer_vehicules.js moto|trottinette source.glb sortie.glb [photo.bmp]
+//   (moto : photo.bmp = la texture de couleur du châssis, convertie par `sips -s format bmp`, nécessaire pour la classer)
+// Ce que ça fait, sans dépendance :
+//  - fige les transformations des nœuds dans les sommets, met le véhicule à l'échelle du jeu, sol à y=0, avant vers +z ;
+//  - jette ce qui est caché (maillage intérieur invisible de l'extérieur, vu par plusieurs dizaines de directions) ;
+//  - REMPLACE TOUTES LES TEXTURES par des matériaux unis : c'est ce qui fait disparaître les logos et inscriptions de marque.
+//    Le carénage rouge de la moto devient le matériau « paint » (repeint à la couleur du joueur par le jeu) ;
+//  - sépare les roues en nœuds `wheel_f` / `wheel_r` centrés sur leur axe (ils tournent dans le jeu) ;
+//  - la vitre devient un matériau « glass » à alpha simple (plus de KHR_materials_transmission, qui coûte une passe de rendu).
+// Étape suivante, à lancer sur la sortie : node tools/compresser_modeles.js sortie.glb
+const fs = require('node:fs');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+// Les noms ci-dessous sont ceux des maillages du fichier source.
+const CONFIG = {
+  moto: {
+    scale: 1, // la moto source fait déjà 2,06 m
+    drop: ['Chain', 'floor'],
+    wheelMeshes: ['rims_Rim_0', 'tyres_Tyre_0', 'brakes_brake_0'],
+    wheelCylinderTest: false,
+    materialOf: (name) => ({ rims_Rim_0: 'rim', tyres_Tyre_0: 'tire', brakes_brake_0: 'metal', MIRRORS_Mirrors_0: 'dark', EXHAUST_Exhaust_0: 'metal', GLASS_Glass_0: 'glass', grips_Grips_0: 'dark' })[name],
+    classified: 'CHASSIS_Bike_0',
+  },
+  trottinette: {
+    scale: 0.92, // 1,2 m de long et de haut à l'origine -> guidon à 1,1 m
+    drop: ['Xiaomi_0'], // la pastille du logo
+    wheelMeshes: ['Black_0', 'Metallic_0'], // pneus et disque du moteur-roue
+    wheelCylinderTest: true, // + les composants connexes d'autres maillages entièrement dans le disque d'une roue
+    materialOf: (name) => (name.endsWith('Dakgrey_0') ? 'paint' : name.endsWith('Black_0') ? 'tire' : name.endsWith('Metallic_0') ? 'metal' : name.endsWith('Red_0') ? 'red' : name.endsWith('Red Light_0') ? 'red' : name.endsWith('Light White_0') ? 'light' : name.endsWith('Reflector_0') ? 'light' : name.endsWith('Grey_0') ? 'dark' : 'dark'),
+  },
+};
+
+const MATERIALS = {
+  paint: { name: 'paint', pbrMetallicRoughness: { baseColorFactor: [0.8, 0.8, 0.8, 1], metallicFactor: 0.3, roughnessFactor: 0.4 } },
+  dark: { name: 'dark', pbrMetallicRoughness: { baseColorFactor: [0.03, 0.03, 0.035, 1], metallicFactor: 0.4, roughnessFactor: 0.5 } },
+  metal: { name: 'metal', pbrMetallicRoughness: { baseColorFactor: [0.45, 0.46, 0.48, 1], metallicFactor: 0.9, roughnessFactor: 0.35 } },
+  light: { name: 'light', pbrMetallicRoughness: { baseColorFactor: [0.75, 0.75, 0.75, 1], metallicFactor: 0, roughnessFactor: 0.5 } },
+  red: { name: 'red', pbrMetallicRoughness: { baseColorFactor: [0.7, 0.02, 0.02, 1], metallicFactor: 0, roughnessFactor: 0.6 } },
+  tire: { name: 'tire', pbrMetallicRoughness: { baseColorFactor: [0.02, 0.02, 0.02, 1], metallicFactor: 0, roughnessFactor: 0.95 } },
+  rim: { name: 'rim', pbrMetallicRoughness: { baseColorFactor: [0.6, 0.6, 0.62, 1], metallicFactor: 1, roughnessFactor: 0.25 } },
+  glass: { name: 'glass', alphaMode: 'BLEND', doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [0, 0, 0, 0.55], metallicFactor: 0, roughnessFactor: 0.05 } },
+};
+
+// ---------- lecture du GLB source : sommets déjà dans le repère du monde ----------
+function loadWorld(file, { Matrix4, Vector3 }) {
+  const b = fs.readFileSync(file);
+  const jl = b.readUInt32LE(12);
+  const j = JSON.parse(b.toString('utf8', 20, 20 + jl));
+  const bin = b.subarray(20 + jl + 8);
+  const read = (acc) => {
+    const a = j.accessors[acc];
+    const bv = j.bufferViews[a.bufferView];
+    const n = { SCALAR: 1, VEC2: 2, VEC3: 3 }[a.type];
+    const T = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array }[a.componentType];
+    const stride = bv.byteStride || n * T.BYTES_PER_ELEMENT;
+    const out = new T(a.count * n);
+    const dv = new DataView(bin.buffer, bin.byteOffset + (bv.byteOffset || 0) + (a.byteOffset || 0));
+    const get = { 5126: 'getFloat32', 5125: 'getUint32', 5123: 'getUint16' }[a.componentType];
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < n; k++) out[i * n + k] = dv[get](i * stride + k * T.BYTES_PER_ELEMENT, true);
+    return out;
+  };
+  const meshes = [];
+  const walk = (n, parent) => {
+    const nd = j.nodes[n];
+    const m = parent.clone().multiply(nd.matrix ? new Matrix4().fromArray(nd.matrix) : new Matrix4());
+    if (nd.mesh != null) {
+      const prim = j.meshes[nd.mesh].primitives[0];
+      const pos = read(prim.attributes.POSITION);
+      const nor = read(prim.attributes.NORMAL);
+      const uv = prim.attributes.TEXCOORD_0 != null ? read(prim.attributes.TEXCOORD_0) : null;
+      const v = new Vector3();
+      for (let i = 0; i < pos.length; i += 3) pos.set(v.set(pos[i], pos[i + 1], pos[i + 2]).applyMatrix4(m).toArray(), i);
+      const rot = new Matrix4().extractRotation(m);
+      for (let i = 0; i < nor.length; i += 3) nor.set(v.set(nor[i], nor[i + 1], nor[i + 2]).applyMatrix4(rot).normalize().toArray(), i);
+      meshes.push({ name: nd.name, pos, nor, uv, index: read(prim.indices) });
+    }
+    (nd.children || []).forEach((c) => walk(c, m));
+  };
+  j.scenes[0].nodes.forEach((n) => walk(n, new Matrix4()));
+  return meshes;
+}
+
+// ---------- texture du châssis de la moto : BMP 24 ou 32 bits ----------
+function readBmp(file) {
+  const b = fs.readFileSync(file);
+  const off = b.readUInt32LE(10), w = b.readInt32LE(18), h = b.readInt32LE(22), bpp = b.readUInt16LE(28);
+  const row = (w * (bpp / 8) + 3) & ~3;
+  return { w, h, at: (u, v) => {
+    const x = Math.min(w - 1, Math.max(0, Math.floor((u % 1 + 1) % 1 * w))), y = Math.min(h - 1, Math.max(0, Math.floor((v % 1 + 1) % 1 * h)));
+    const o = off + (h - 1 - y) * row + x * (bpp / 8); // glTF : v=0 en haut ; BMP : ligne du bas en premier
+    return [b[o + 2], b[o + 1], b[o]];
+  } };
+}
+// rouge -> carénage peint par le jeu ; sinon sombre / métal / clair selon la luminance
+function classOfColor([r, g, b]) {
+  if (r > 110 && r > 1.8 * g && r > 1.8 * b) return 'paint';
+  const l = 0.3 * r + 0.59 * g + 0.11 * b;
+  return l < 60 ? 'dark' : l < 165 ? 'metal' : 'light';
+}
+
+// ---------- visibilité : un triangle jamais vu de l'extérieur est jeté ----------
+function visibleTriangles(tris, size = 1100, directions = 48) {
+  // tris : { a:[x,y,z], b, c } ; rendu orthographique d'identifiants, profondeur la plus proche gagne
+  const seen = new Uint8Array(tris.length);
+  let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  for (const t of tris) for (const p of [t.a, t.b, t.c]) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
+  const centre = lo.map((x, k) => (x + hi[k]) / 2);
+  const radius = Math.hypot(...lo.map((x, k) => hi[k] - x)) / 2;
+  const sc = (size - 4) / (2 * radius);
+  const id = new Int32Array(size * size);
+  const zb = new Float32Array(size * size);
+  for (let d = 0; d < directions; d++) {
+    const y = 1 - (2 * (d + 0.5)) / directions, rr = Math.sqrt(1 - y * y), phi = d * 2.399963;
+    const f = [Math.cos(phi) * rr, y, Math.sin(phi) * rr]; // direction vers le spectateur
+    const up = Math.abs(f[1]) > 0.99 ? [1, 0, 0] : [0, 1, 0];
+    const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+    const norm = (p) => { const l = Math.hypot(...p); return p.map((x) => x / l); };
+    const ex = norm(cross(up, f)), ey = cross(f, ex);
+    const proj = (p) => { const q = [p[0] - centre[0], p[1] - centre[1], p[2] - centre[2]]; return [size / 2 + (q[0] * ex[0] + q[1] * ex[1] + q[2] * ex[2]) * sc, size / 2 - (q[0] * ey[0] + q[1] * ey[1] + q[2] * ey[2]) * sc, q[0] * f[0] + q[1] * f[1] + q[2] * f[2]]; };
+    id.fill(-1); zb.fill(-1e9);
+    tris.forEach((t, ti) => {
+      const A = proj(t.a), B = proj(t.b), C = proj(t.c);
+      const den = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]);
+      if (Math.abs(den) < 1e-9) return;
+      const x0 = Math.max(0, Math.floor(Math.min(A[0], B[0], C[0]))), x1 = Math.min(size - 1, Math.ceil(Math.max(A[0], B[0], C[0])));
+      const y0 = Math.max(0, Math.floor(Math.min(A[1], B[1], C[1]))), y1 = Math.min(size - 1, Math.ceil(Math.max(A[1], B[1], C[1])));
+      for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
+        const l1 = ((B[1] - C[1]) * (px + 0.5 - C[0]) + (C[0] - B[0]) * (py + 0.5 - C[1])) / den;
+        const l2 = ((C[1] - A[1]) * (px + 0.5 - C[0]) + (A[0] - C[0]) * (py + 0.5 - C[1])) / den;
+        const l3 = 1 - l1 - l2;
+        if (l1 < 0 || l2 < 0 || l3 < 0) continue;
+        const z = l1 * A[2] + l2 * B[2] + l3 * C[2];
+        const o = py * size + px;
+        if (z > zb[o]) { zb[o] = z; id[o] = ti; }
+      }
+    });
+    for (let o = 0; o < id.length; o++) if (id[o] >= 0) seen[id[o]] = 1;
+  }
+  return seen;
+}
+
+// ---------- composants connexes (par position soudée) ----------
+function components(tris) {
+  const parent = new Map();
+  const find = (x) => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
+  const key = (p) => `${Math.round(p[0] * 2000)},${Math.round(p[1] * 2000)},${Math.round(p[2] * 2000)}`;
+  for (const t of tris) for (const p of [t.a, t.b, t.c]) if (!parent.has(key(p))) parent.set(key(p), key(p));
+  for (const t of tris) { const r = find(key(t.a)); parent.set(find(key(t.b)), r); parent.set(find(key(t.c)), r); }
+  return tris.map((t) => find(key(t.a)));
+}
+
+// ---------- écriture ----------
+function buildPrimitive(tris, material) {
+  const vertices = new Map(); const pos = []; const nor = []; const index = [];
+  for (const t of tris) for (let k = 0; k < 3; k++) {
+    const p = [t.a, t.b, t.c][k], n = t.n[k];
+    const key = `${Math.round(p[0] * 2000)},${Math.round(p[1] * 2000)},${Math.round(p[2] * 2000)},${Math.round(n[0] * 24)},${Math.round(n[1] * 24)},${Math.round(n[2] * 24)}`;
+    if (!vertices.has(key)) { vertices.set(key, pos.length / 3); pos.push(...p); nor.push(...n); }
+    index.push(vertices.get(key));
+  }
+  return { material, pos: new Float32Array(pos), nor: new Float32Array(nor), index: index.length / 3 > 0 && pos.length / 3 < 65536 ? new Uint16Array(index) : new Uint32Array(index) };
+}
+
+function writeGlb(file, nodesSpec) {
+  const json = { asset: { version: '2.0', generator: 'tools/preparer_vehicules.js' }, scene: 0, scenes: [{ nodes: [] }], nodes: [], meshes: [], materials: [], accessors: [], bufferViews: [], buffers: [] };
+  const matIndex = {};
+  const chunks = []; let length = 0;
+  const addView = (arr, target) => {
+    const buf = Buffer.from(arr.buffer, arr.byteOffset, arr.byteLength);
+    const pad = (4 - (buf.length % 4)) % 4;
+    json.bufferViews.push({ buffer: 0, byteOffset: length, byteLength: buf.length, target });
+    chunks.push(buf, Buffer.alloc(pad)); length += buf.length + pad;
+    return json.bufferViews.length - 1;
+  };
+  const addAccessor = (arr, type, componentType, target, minmax) => {
+    json.accessors.push({ bufferView: addView(arr, target), componentType, count: arr.length / { SCALAR: 1, VEC3: 3 }[type], type, ...minmax });
+    return json.accessors.length - 1;
+  };
+  for (const spec of nodesSpec) {
+    const prims = spec.primitives.map((p) => {
+      if (!(p.material in matIndex)) { matIndex[p.material] = json.materials.length; json.materials.push(MATERIALS[p.material]); }
+      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      for (let i = 0; i < p.pos.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p.pos[i + k]); hi[k] = Math.max(hi[k], p.pos[i + k]); }
+      return {
+        attributes: { POSITION: addAccessor(p.pos, 'VEC3', 5126, 34962, { min: lo, max: hi }), NORMAL: addAccessor(p.nor, 'VEC3', 5126, 34962) },
+        indices: addAccessor(p.index, 'SCALAR', p.index instanceof Uint16Array ? 5123 : 5125, 34963),
+        material: matIndex[p.material],
+      };
+    });
+    json.meshes.push({ name: spec.name, primitives: prims });
+    json.nodes.push({ name: spec.name, mesh: json.meshes.length - 1, ...(spec.translation ? { translation: spec.translation } : {}) });
+    json.scenes[0].nodes.push(json.nodes.length - 1);
+  }
+  json.buffers.push({ byteLength: length });
+  const bin = Buffer.concat(chunks);
+  let js = Buffer.from(JSON.stringify(json)); js = Buffer.concat([js, Buffer.alloc((4 - (js.length % 4)) % 4, 0x20)]);
+  const head = Buffer.alloc(12); head.write('glTF'); head.writeUInt32LE(2, 4); head.writeUInt32LE(12 + 8 + js.length + 8 + bin.length, 8);
+  const c1 = Buffer.alloc(8); c1.writeUInt32LE(js.length, 0); c1.write('JSON', 4);
+  const c2 = Buffer.alloc(8); c2.writeUInt32LE(bin.length, 0); c2.write('BIN\0', 4);
+  fs.writeFileSync(file, Buffer.concat([head, c1, js, c2, bin]));
+  return json;
+}
+
+async function main([kind, source, out, photo]) {
+  const cfg = CONFIG[kind];
+  if (!cfg || !source || !out) throw new Error('usage : preparer_vehicules.js moto|trottinette source.glb sortie.glb [photo.bmp]');
+  const three = await import(pathToFileURL(path.join(__dirname, '..', 'vendor', 'three', 'build', 'three.module.js')));
+  const meshes = loadWorld(source, three).filter((m) => !cfg.drop.some((d) => m.name.includes(d)));
+  const photoOf = cfg.classified && photo ? readBmp(photo) : null;
+  if (cfg.classified && !photoOf) throw new Error('la moto demande la texture du châssis en BMP (4e argument)');
+
+  // échelle, sol à y=0, centré en x et z
+  let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  for (const m of meshes) for (let i = 0; i < m.pos.length; i++) { m.pos[i] *= cfg.scale; lo[i % 3] = Math.min(lo[i % 3], m.pos[i]); hi[i % 3] = Math.max(hi[i % 3], m.pos[i]); }
+  const shift = [-(lo[0] + hi[0]) / 2, -lo[1], -(lo[2] + hi[2]) / 2];
+  // l'avant est +z : sur ces deux modèles c'est déjà le cas (vérifié sur rendu), pas d'inversion à coder
+
+  const tris = []; // { a, b, c, n:[3], mesh, material, part }
+  for (const m of meshes) {
+    const fixedMaterial = cfg.materialOf(m.name);
+    for (let t = 0; t < m.index.length; t += 3) {
+      const ids = [m.index[t], m.index[t + 1], m.index[t + 2]];
+      const P = ids.map((i) => [m.pos[i * 3] + shift[0], m.pos[i * 3 + 1] + shift[1], m.pos[i * 3 + 2] + shift[2]]);
+      let material = fixedMaterial;
+      if (m.name === cfg.classified) {
+        const votes = [...ids.map((i) => m.uv && photoOf.at(m.uv[i * 2], m.uv[i * 2 + 1])), photoOf.at((m.uv[ids[0] * 2] + m.uv[ids[1] * 2] + m.uv[ids[2] * 2]) / 3, (m.uv[ids[0] * 2 + 1] + m.uv[ids[1] * 2 + 1] + m.uv[ids[2] * 2 + 1]) / 3)].map(classOfColor);
+        const count = {}; for (const v of votes) count[v] = (count[v] || 0) + 1;
+        material = Object.entries(count).sort((x, y) => y[1] - x[1])[0][0];
+      }
+      tris.push({ a: P[0], b: P[1], c: P[2], n: ids.map((i) => [m.nor[i * 3], m.nor[i * 3 + 1], m.nor[i * 3 + 2]]), mesh: m.name, material, part: 'body' });
+    }
+  }
+  const before = tris.length;
+
+  // roues : centres lus sur les pneus (deux moitiés séparées par le milieu en z)
+  const wheelTris = tris.filter((t) => cfg.wheelMeshes.some((w) => t.mesh.endsWith(w) || t.mesh === w));
+  const tyres = wheelTris.filter((t) => t.material === 'tire');
+  const zs = tyres.flatMap((t) => [t.a[2], t.b[2], t.c[2]]);
+  const midZ = (Math.min(...zs) + Math.max(...zs)) / 2;
+  const sideOf = (t) => ((t.a[2] + t.b[2] + t.c[2]) / 3 > midZ ? 'f' : 'r');
+  const centers = {};
+  for (const s of ['f', 'r']) {
+    const pts = tyres.filter((t) => sideOf(t) === s).flatMap((t) => [t.a, t.b, t.c]);
+    const rng = (k) => [Math.min(...pts.map((p) => p[k])), Math.max(...pts.map((p) => p[k]))];
+    centers[s] = { y: (rng(1)[0] + rng(1)[1]) / 2, z: (rng(2)[0] + rng(2)[1]) / 2, r: (rng(1)[1] - rng(1)[0]) / 2 };
+  }
+  for (const t of wheelTris) t.part = sideOf(t);
+  if (cfg.wheelCylinderTest) {
+    // les jantes de la trottinette sont dans le maillage du cadre : on reprend les composants connexes entièrement dans le disque d'une roue
+    const comp = components(tris);
+    const inside = new Map();
+    tris.forEach((t, i) => {
+      for (const s of ['f', 'r']) {
+        const c = centers[s];
+        const ok = [t.a, t.b, t.c].every((p) => Math.hypot(p[1] - c.y, p[2] - c.z) <= c.r * 1.01 && Math.abs(p[0]) < 0.12);
+        inside.set(comp[i] + s, (inside.get(comp[i] + s) ?? true) && ok);
+      }
+    });
+    tris.forEach((t, i) => { if (t.part === 'body') for (const s of ['f', 'r']) if (inside.get(comp[i] + s)) t.part = s; });
+  }
+
+  // jette l'invisible (la vitre reste : elle est dessinée par-dessus)
+  const seen = visibleTriangles(tris);
+  const kept = tris.filter((t, i) => seen[i] || t.material === 'glass');
+
+  const specs = [{ name: 'body', primitives: [] }];
+  const group = (list, centre) => {
+    const byMat = {};
+    for (const t of list) (byMat[t.material] ||= []).push(centre ? { ...t, a: sub(t.a, centre), b: sub(t.b, centre), c: sub(t.c, centre) } : t);
+    return Object.entries(byMat).map(([m, ts]) => buildPrimitive(ts, m));
+  };
+  const sub = (p, c) => [p[0], p[1] - c.y, p[2] - c.z];
+  specs[0].primitives = group(kept.filter((t) => t.part === 'body'));
+  for (const s of ['f', 'r']) specs.push({ name: `wheel_${s}`, translation: [0, centers[s].y, centers[s].z], primitives: group(kept.filter((t) => t.part === s), centers[s]) });
+  writeGlb(out, specs);
+  const count = (p) => p.reduce((n, q) => n + q.index.length / 3, 0);
+  console.log(`${path.basename(out)} : ${before} -> ${kept.length} triangles (${specs.map((s) => `${s.name} ${count(s.primitives)}`).join(', ')}), roues`, JSON.stringify(centers), 'ancrage', JSON.stringify(shift.map((x) => +x.toFixed(3))));
+}
+main(process.argv.slice(2)).catch((e) => { console.error('ÉCHEC', e.message); process.exit(1); });

@@ -19,6 +19,8 @@ const { pathToFileURL } = require('node:url');
 const CONFIG = {
   moto: {
     scale: 1, // la moto source fait déjà 2,06 m
+    lift: 0.04, // le bas des pneus à 4 cm au-dessus de l'origine : le décalage de profondeur de la route (polygonOffset) en mange sinon quelques centimètres
+    dropKickstand: true, // la béquille latérale est dépliée sur le modèle : un petit composant du châssis qui touche le sol
     drop: ['Chain', 'floor'],
     wheelMeshes: ['rims_Rim_0', 'tyres_Tyre_0', 'brakes_brake_0'],
     wheelCylinderTest: false,
@@ -26,7 +28,8 @@ const CONFIG = {
     classified: 'CHASSIS_Bike_0',
   },
   trottinette: {
-    scale: 0.92, // 1,2 m de long et de haut à l'origine -> guidon à 1,1 m
+    scale: 0.97, // 1,2 m de long et de haut à l'origine -> 1,16 m de long, guidon à 1,18 m (Xiaomi réelle : 1,08 x 1,14 m)
+    lift: 0.04,
     drop: ['Xiaomi_0'], // la pastille du logo
     wheelMeshes: ['Black_0', 'Metallic_0'], // pneus et disque du moteur-roue
     wheelCylinderTest: true, // + les composants connexes d'autres maillages entièrement dans le disque d'une roue
@@ -217,7 +220,7 @@ async function main([kind, source, out, photo]) {
   // échelle, sol à y=0, centré en x et z
   let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
   for (const m of meshes) for (let i = 0; i < m.pos.length; i++) { m.pos[i] *= cfg.scale; lo[i % 3] = Math.min(lo[i % 3], m.pos[i]); hi[i % 3] = Math.max(hi[i % 3], m.pos[i]); }
-  const shift = [-(lo[0] + hi[0]) / 2, -lo[1], -(lo[2] + hi[2]) / 2];
+  const shift = [-(lo[0] + hi[0]) / 2, -lo[1] + cfg.lift, -(lo[2] + hi[2]) / 2];
   // l'avant est +z : sur ces deux modèles c'est déjà le cas (vérifié sur rendu), pas d'inversion à coder
 
   const tris = []; // { a, b, c, n:[3], mesh, material, part }
@@ -247,13 +250,25 @@ async function main([kind, source, out, photo]) {
   for (const s of ['f', 'r']) {
     const pts = tyres.filter((t) => sideOf(t) === s).flatMap((t) => [t.a, t.b, t.c]);
     const rng = (k) => [Math.min(...pts.map((p) => p[k])), Math.max(...pts.map((p) => p[k]))];
-    centers[s] = { y: (rng(1)[0] + rng(1)[1]) / 2, z: (rng(2)[0] + rng(2)[1]) / 2, r: (rng(1)[1] - rng(1)[0]) / 2 };
+    centers[s] = { x: (rng(0)[0] + rng(0)[1]) / 2, y: (rng(1)[0] + rng(1)[1]) / 2, z: (rng(2)[0] + rng(2)[1]) / 2, r: (rng(1)[1] - rng(1)[0]) / 2 };
   }
+  // le plan de symétrie du véhicule passe par le milieu des deux roues (le cadre brut est décentré par les accessoires latéraux) : le pilote est posé sur x = 0
+  const recentre = -(centers.f.x + centers.r.x) / 2;
+  for (const t of tris) for (const p of [t.a, t.b, t.c]) p[0] += recentre;
+  for (const s of ['f', 'r']) centers[s].x += recentre;
   for (const t of wheelTris) t.part = sideOf(t);
   if (cfg.wheelCylinderTest) {
     // les jantes de la trottinette sont dans le maillage du cadre : on reprend les composants connexes entièrement dans le disque d'une roue
     const comp = components(tris);
     const inside = new Map();
+    // un composant n'est une pièce de roue que s'il est centré sur l'axe : les bouts de fourche, étriers et garde-boue ne tournent pas
+    const box = new Map();
+    tris.forEach((t, i) => {
+      const b = box.get(comp[i]) ?? { lo: [1e9, 1e9], hi: [-1e9, -1e9] };
+      for (const p of [t.a, t.b, t.c]) for (const k of [0, 1]) { b.lo[k] = Math.min(b.lo[k], p[k + 1]); b.hi[k] = Math.max(b.hi[k], p[k + 1]); }
+      box.set(comp[i], b);
+    });
+    const onAxis = (key, c) => { const b = box.get(key); return [[0, c.y], [1, c.z]].every(([k, at]) => Math.abs((b.lo[k] + b.hi[k]) / 2 - at) <= 0.2 * ((b.hi[k] - b.lo[k]) / 2) + 0.003); };
     tris.forEach((t, i) => {
       for (const s of ['f', 'r']) {
         const c = centers[s];
@@ -261,7 +276,18 @@ async function main([kind, source, out, photo]) {
         inside.set(comp[i] + s, (inside.get(comp[i] + s) ?? true) && ok);
       }
     });
-    tris.forEach((t, i) => { if (t.part === 'body') for (const s of ['f', 'r']) if (inside.get(comp[i] + s)) t.part = s; });
+    tris.forEach((t, i) => { if (t.part === 'body') for (const s of ['f', 'r']) if (inside.get(comp[i] + s) && onAxis(comp[i], centers[s])) t.part = s; });
+  }
+
+  if (cfg.dropKickstand) {
+    // petit composant du châssis (hors roues) dont le point bas est à moins de 5 cm du sol : la béquille
+    const comp = components(tris);
+    const low = new Map(), size = new Map();
+    tris.forEach((t, i) => { low.set(comp[i], Math.min(low.get(comp[i]) ?? 1e9, t.a[1], t.b[1], t.c[1])); size.set(comp[i], (size.get(comp[i]) ?? 0) + 1); });
+    const stand = (t, i) => t.part === 'body' && low.get(comp[i]) < cfg.lift + 0.05 && size.get(comp[i]) < 400;
+    const before = tris.length;
+    tris.splice(0, tris.length, ...tris.filter((t, i) => !stand(t, i)));
+    console.log('béquille retirée :', before - tris.length, 'triangles');
   }
 
   // jette l'invisible (la vitre reste : elle est dessinée par-dessus)
@@ -274,9 +300,9 @@ async function main([kind, source, out, photo]) {
     for (const t of list) (byMat[t.material] ||= []).push(centre ? { ...t, a: sub(t.a, centre), b: sub(t.b, centre), c: sub(t.c, centre) } : t);
     return Object.entries(byMat).map(([m, ts]) => buildPrimitive(ts, m));
   };
-  const sub = (p, c) => [p[0], p[1] - c.y, p[2] - c.z];
+  const sub = (p, c) => [p[0] - c.x, p[1] - c.y, p[2] - c.z]; // roue recentrée sur son moyeu : l'origine du nœud est le centre de l'essieu
   specs[0].primitives = group(kept.filter((t) => t.part === 'body'));
-  for (const s of ['f', 'r']) specs.push({ name: `wheel_${s}`, translation: [0, centers[s].y, centers[s].z], primitives: group(kept.filter((t) => t.part === s), centers[s]) });
+  for (const s of ['f', 'r']) specs.push({ name: `wheel_${s}`, translation: [centers[s].x, centers[s].y, centers[s].z], primitives: group(kept.filter((t) => t.part === s), centers[s]) });
   writeGlb(out, specs);
   const count = (p) => p.reduce((n, q) => n + q.index.length / 3, 0);
   console.log(`${path.basename(out)} : ${before} -> ${kept.length} triangles (${specs.map((s) => `${s.name} ${count(s.primitives)}`).join(', ')}), roues`, JSON.stringify(centers), 'ancrage', JSON.stringify(shift.map((x) => +x.toFixed(3))));

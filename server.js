@@ -3,6 +3,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
+const { promisify } = require('node:util');
 const { typeCharacter } = require('./typing');
 
 const port = Number(process.env.PORT) || 7824;
@@ -254,7 +256,29 @@ function readJson(request) {
 }
 
 const staticDirs = { '/assets/': path.join(__dirname, 'assets'), '/vendor/': path.join(__dirname, 'vendor') };
-const assetTypes = { '.jpg': 'image/jpeg', '.png': 'image/png', '.hdr': 'application/octet-stream', '.glb': 'model/gltf-binary', '.js': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2' };
+const assetTypes = { '.jpg': 'image/jpeg', '.png': 'image/png', '.hdr': 'application/octet-stream', '.glb': 'model/gltf-binary', '.js': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2', '.webp': 'image/webp', '.json': 'application/json' };
+// Formats déjà compressés (jpg, png, webp, woff2) absents de cette liste : on ne les recompresse pas.
+const gzipTypes = new Set(['.js', '.json', '.glb', '.hdr']);
+const staticCacheControl = 'public, max-age=3600';
+const gzipCache = new Map(); // fichier -> { etag, promise } ; l'etag change quand le fichier change
+
+function serveStatic(request, response, file, type) {
+  const stat = fs.statSync(file);
+  const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+  const headers = { 'Content-Type': type, 'Cache-Control': staticCacheControl, ETag: etag, Vary: 'Accept-Encoding' };
+  if (request.headers['if-none-match'] === etag) return response.writeHead(304, headers).end();
+  if (!gzipTypes.has(path.extname(file)) || !/\bgzip\b/.test(request.headers['accept-encoding'] || '')) {
+    response.writeHead(200, { ...headers, 'Content-Length': stat.size });
+    return request.method === 'HEAD' ? response.end() : fs.createReadStream(file).pipe(response);
+  }
+  let entry = gzipCache.get(file);
+  if (!entry || entry.etag !== etag) {
+    // ponytail: résultat gardé en mémoire sans plafond (une quarantaine de fichiers) ; ajouter une borne si le dossier grossit.
+    entry = { etag, promise: fs.promises.readFile(file).then((data) => promisify(zlib.gzip)(data, { level: 9 })) };
+    gzipCache.set(file, entry);
+  }
+  entry.promise.then((body) => response.writeHead(200, { ...headers, 'Content-Encoding': 'gzip', 'Content-Length': body.length }).end(body), () => response.writeHead(500).end());
+}
 
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, 'http://localhost');
@@ -265,12 +289,11 @@ const server = http.createServer(async (request, response) => {
   } else if (request.method === 'GET' && url.pathname === '/typing.js') {
     response.writeHead(200, { 'Content-Type': assetTypes['.js'] });
     fs.createReadStream(path.join(__dirname, 'typing.js')).pipe(response);
-  } else if (request.method === 'GET' && staticPrefix) {
+  } else if ((request.method === 'GET' || request.method === 'HEAD') && staticPrefix) {
     const file = path.resolve(staticDirs[staticPrefix], url.pathname.slice(staticPrefix.length));
     const type = assetTypes[path.extname(file)];
     if (!file.startsWith(staticDirs[staticPrefix] + path.sep) || !type || !fs.existsSync(file)) return response.writeHead(404).end();
-    response.writeHead(200, { 'Content-Type': type });
-    fs.createReadStream(file).pipe(response);
+    serveStatic(request, response, file, type);
   } else if (request.method === 'GET' && url.pathname === '/events') {
     openEventStream(request, response, url);
   } else if (request.method === 'GET' && url.pathname === '/rooms') {

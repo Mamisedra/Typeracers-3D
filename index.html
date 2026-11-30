@@ -1251,7 +1251,7 @@ const carStyles = {
   moto: {
     label: 'Moto',
     wheels: ['wheel_f', 'wheel_r'],
-    door: [0.55, 0.25],
+    door: [0.62, 0.25], // le véhicule est relevé de 7 cm (tools/preparer_vehicules.js)
     decal: 0.3,
     lean: -0.9,
     flame: [0.1, 0.5],
@@ -1328,8 +1328,8 @@ const paintByColor = new Map();
 // Tout est donné en points du repère du véhicule (x = gauche, y = haut, z = avant), pour le côté gauche ; le droit est le miroir
 // (sauf `feet`, une paire gauche/droite). `lean` : inclinaison du buste vers l'avant (rad), `knee`/`elbow` : où plie le genou/le coude.
 const riderPoses = {
-  moto: { hips: [0, 0.9, -0.36], lean: 0.95, hands: [0.27, 0.8, 0.4], feet: [[0.2, 0.42, -0.2], [-0.2, 0.42, -0.2]], knee: [0.5, 0.15, 1], elbow: [1, -0.2, -0.3] },
-  trottinette: { hips: [0, 1, -0.12], lean: 0.18, hands: [0.21, 1.1, 0.25], feet: [[0.07, 0.2, 0.02], [-0.07, 0.2, -0.3]], knee: [0.3, 0.1, 1], elbow: [1, -0.3, -0.2] },
+  moto: { hips: [0, 0.91, -0.36], lean: 1.05, hands: [0.29, 0.94, 0.32], feet: [[0.2, 0.49, -0.2], [-0.2, 0.49, -0.2]], knee: [0.5, 0.15, 1], elbow: [1.5, -0.3, -0.2] },
+  trottinette: { hips: [0, 1.13, -0.1], lean: 0.05, hands: [0.2, 1.27, 0.2], feet: [[0.07, 0.31, 0.08], [-0.07, 0.31, -0.2]], knee: [0.3, 0.1, 1], elbow: [1, -0.3, -0.2] },
 };
 
 function poseRider(rider, { hips: hipsAt, lean, hands, feet, knee, elbow }) {

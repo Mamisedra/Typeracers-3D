@@ -19,7 +19,7 @@ const { pathToFileURL } = require('node:url');
 const CONFIG = {
   moto: {
     scale: 1, // la moto source fait déjà 2,06 m
-    lift: 0.04, // le bas des pneus à 4 cm au-dessus de l'origine : le décalage de profondeur de la route (polygonOffset) en mange sinon quelques centimètres
+    lift: 0.07, // le bas des pneus à 7 cm au-dessus de l'origine : le décalage de profondeur de la route (polygonOffset) en mange sinon quelques centimètres
     dropKickstand: true, // la béquille latérale est dépliée sur le modèle : un petit composant du châssis qui touche le sol
     drop: ['Chain', 'floor'],
     wheelMeshes: ['rims_Rim_0', 'tyres_Tyre_0', 'brakes_brake_0'],
@@ -29,7 +29,7 @@ const CONFIG = {
   },
   trottinette: {
     scale: 0.97, // 1,2 m de long et de haut à l'origine -> 1,16 m de long, guidon à 1,18 m (Xiaomi réelle : 1,08 x 1,14 m)
-    lift: 0.04,
+    lift: 0.07,
     drop: ['Xiaomi_0'], // la pastille du logo
     wheelMeshes: ['Black_0', 'Metallic_0'], // pneus et disque du moteur-roue
     wheelCylinderTest: true, // + les composants connexes d'autres maillages entièrement dans le disque d'une roue

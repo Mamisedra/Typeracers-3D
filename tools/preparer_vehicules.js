@@ -290,9 +290,10 @@ async function main([kind, source, out, photo]) {
     console.log('béquille retirée :', before - tris.length, 'triangles');
   }
 
-  // jette l'invisible (la vitre reste : elle est dessinée par-dessus)
+  // jette l'invisible (la vitre reste : elle est dessinée par-dessus). Les roues restent entières : elles tournent, et le haut du pneu caché sous le garde-boue
+  // passe en bas à chaque tour (pneu avant dentelé sinon)
   const seen = visibleTriangles(tris);
-  const kept = tris.filter((t, i) => seen[i] || t.material === 'glass');
+  const kept = tris.filter((t, i) => seen[i] || t.material === 'glass' || t.part !== 'body');
 
   const specs = [{ name: 'body', primitives: [] }];
   const group = (list, centre) => {

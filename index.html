@@ -576,21 +576,30 @@ function buildTerrain({ ground: [surface, tile, color = 0xffffff] }) {
   decor.add(terrain);
 }
 
+// Le ruban est découpé en travers tous les 2 m au plus : une seule bande d'un bord à l'autre (16 m) passe en ligne droite par-dessus un terrain
+// courbe et affleure jusqu'à 11 cm au-dessus de terrainHeight au milieu, ce qui enfonçait les roues des deux-roues.
 function ribbon(near, far, lift, tile, keep = () => true) {
   const sampleLength = track.length / sampleCount;
+  const across = Math.ceil((far - near) / 2);
   const positions = [];
   const uvs = [];
   const indices = [];
   for (let i = 0; i <= sampleCount; i++) {
     const point = track.points[wrapIndex(i)];
     const tangent = track.tangents[wrapIndex(i)];
-    for (const offset of [near, far]) {
+    for (let k = 0; k <= across; k++) {
+      const offset = near + ((far - near) * k) / across;
       const x = point.x - tangent.z * offset;
       const z = point.z + tangent.x * offset;
       positions.push(x, terrainHeight(x, z) + lift, z);
       uvs.push((offset - near) / tile, (i * sampleLength) / tile);
     }
-    if (i < sampleCount && keep(i)) indices.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+    if (i < sampleCount && keep(i)) {
+      for (let k = 0; k < across; k++) {
+        const a = (across + 1) * i + k, b = a + across + 1;
+        indices.push(a, a + 1, b, a + 1, b + 1, b);
+      }
+    }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));

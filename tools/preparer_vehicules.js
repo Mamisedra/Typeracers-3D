@@ -16,6 +16,10 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 // Les noms ci-dessous sont ceux des maillages du fichier source.
+// Garde-boue : les triangles de peinture à moins de SHELL[1] rayons du moyeu, un peu au-dessous de l'essieu au plus bas, à moins de SHELL_HALF_WIDTH du plan de la roue.
+const SHELL = [0.97, 1.5]; // en multiples du rayon du pneu (le dessous de la coque épargne le pneu, le dessus épargne le carénage)
+const SHELL_HALF_WIDTH = 0.18; // m
+
 const CONFIG = {
   moto: {
     scale: 1, // la moto source fait déjà 2,06 m
@@ -268,6 +272,7 @@ async function main([kind, source, out, photo]) {
       axis = next.map((x) => x / norm);
     }
     if (axis[0] < 0) axis = axis.map((x) => -x);
+    const tyreRadius = (Math.max(...tyrePts.map((p) => p[1])) - Math.min(...tyrePts.map((p) => p[1]))) / 2;
     const tilt = (Math.acos(Math.min(1, axis[0])) * 180) / Math.PI;
     console.log(`roue ${s} : axe`, axis.map((x) => +x.toFixed(4)), `écart ${tilt.toFixed(2)}°`);
     if (tilt < 0.5) continue;
@@ -279,7 +284,22 @@ async function main([kind, source, out, photo]) {
       const cross = [k[1] * v[2] - k[2] * v[1], k[2] * v[0] - k[0] * v[2], k[0] * v[1] - k[1] * v[0]];
       return [0, 1, 2].map((i) => v[i] * cos + cross[i] * sin + k[i] * dot * (1 - cos));
     };
-    for (const t of wheel) {
+    // le garde-boue épousait la roue penchée : on le redresse avec elle (il reste fixe dans le jeu)
+    const follows = (t) => [t.a, t.b, t.c].every((p) => {
+      const v = p.map((x, i) => x - mean[i]);
+      const along = v[0] * axis[0] + v[1] * axis[1] + v[2] * axis[2];
+      const radial = Math.hypot(v[0] - along * axis[0], v[1] - along * axis[1], v[2] - along * axis[2]);
+      return p[1] >= mean[1] - 0.12 && radial >= tyreRadius * SHELL[0] && radial <= tyreRadius * SHELL[1] && Math.abs(along) <= SHELL_HALF_WIDTH;
+    });
+    // parmi ces triangles, seul le garde-boue (la pièce connexe qui passe au-dessus du pneu) suit la roue : le bas du carénage reste en place
+    const candidates = tris.filter((t) => t.part === 'body' && t.material === 'paint' && !wheelTris.includes(t) && follows(t));
+    const apex = [mean[0], mean[1] + tyreRadius * 1.15, mean[2]];
+    const distance = (t) => Math.hypot(...[0, 1, 2].map((k) => (t.a[k] + t.b[k] + t.c[k]) / 3 - apex[k]));
+    const parts = components(candidates);
+    const fender = parts[candidates.reduce((best, t, i) => (distance(t) < distance(candidates[best]) ? i : best), 0)];
+    const hugging = candidates.filter((t, i) => parts[i] === fender);
+    if (process.env.DEBUG_COQUE) { const m = {}; for (const t of hugging) m[t.material] = (m[t.material] || 0) + 1; console.log('coque roue', s, hugging.length, JSON.stringify(m)); }
+    for (const t of [...wheel, ...hugging]) {
       for (const key of ['a', 'b', 'c']) t[key] = turn(t[key].map((x, i) => x - mean[i])).map((x, i) => x + mean[i]);
       t.n = t.n.map(turn);
     }

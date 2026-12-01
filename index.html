@@ -1599,6 +1599,8 @@ function updateDust(dt) {
   }
 }
 
+const maxWheelStep = 0.3; // rad par image (17°) : sous la moitié du pas des motifs les plus fins des jantes (huit branches : 22,5°), donc sans repliement
+
 function updateCarView(view, time, dt) {
   if (view.pilot) view.pilot.visible = view.mesh.position.distanceTo(camera.position) < pilotVisibleDistance;
   const { car, mesh } = view;
@@ -1614,7 +1616,10 @@ function updateCarView(view, time, dt) {
     car.heading + fishtail,
     Math.atan2(ground(cosHeading, -sinHeading) - ground(-cosHeading, sinHeading), 2) - (punctured ? 0.07 : 0),
   );
-  for (const wheel of view.wheels) wheel.rotation.x += (car.speed * dt) / (wheel.userData.radius ?? view.radius);
+  // deux-roues : à 22 m/s la roue avant tournait de ~73° par image, soit presque le pas des cinq branches de sa jante (72°) : effet « roue de chariot », elle tremblait au lieu de tourner.
+  // On plafonne donc le pas visible par image (la roue n'est plus fidèle à la vitesse au-delà, mais elle tourne franchement dans le bon sens).
+  const spinLimit = view.lean ? maxWheelStep : Infinity;
+  for (const wheel of view.wheels) wheel.rotation.x += clamp((car.speed * dt) / (wheel.userData.radius ?? view.radius), -spinLimit, spinLimit);
   view.rearLeftWheel.scale.y = punctured ? 0.6 : 1;
 
   const elapsed = Math.max(dt, 0.001);

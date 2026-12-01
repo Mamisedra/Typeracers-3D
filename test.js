@@ -2,7 +2,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { server, drawRaceText, looksInhuman, replayKey } = require('./server');
+const { server, corpus: liveCorpus, drawRaceText, looksInhuman, replayKey } = require('./server');
 const { normalizeKey, matchesKey } = require('./typing');
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -186,7 +186,7 @@ async function checkNetworkRace() {
 
 function checkTexts() {
   const corpus = JSON.parse(fs.readFileSync(path.join(__dirname, 'texts.json'), 'utf8'));
-  const texts = [...corpus.fr, ...corpus.en, ...corpus.mg];
+  const texts = [...corpus.fr, ...corpus.en, ...corpus.mg, ...corpus.poles];
   assert(corpus.fr.length >= 3 * corpus.en.length, 'le français domine le recueil');
   assert.equal(new Set(texts).size, texts.length, 'aucun texte en double');
   for (const text of texts) {
@@ -203,12 +203,60 @@ function checkTexts() {
   assert(drawn.some((text) => text.length <= 130) && drawn.some((text) => text.length > 130), 'des textes courts et longs');
 }
 
+async function checkTextTheme() {
+  const base = `http://localhost:${server.address().port}`;
+  const post = (route, body) => fetch(base + route, { method: 'POST', body: JSON.stringify(body) });
+  const get = async (route) => (await fetch(base + route)).json();
+  const theme = async (room) => (await get(`/state?room=${room.roomId}`)).textTheme;
+  const host = await join(base, 'Hôte', 'new');
+  const guest = await join(base, 'Invité', host.roomId);
+
+  assert.equal(liveCorpus.poles.length, 0, 'le texts.json committé n’a pas encore de texte Pôles');
+  assert.equal(await theme(host), 'tous', 'thème par défaut : tous');
+  assert.equal((await get(`/state?room=${host.roomId}`)).polesCount, 0);
+  await post('/settings', { token: host.token, textTheme: 'poles' });
+  assert.equal(await theme(host), 'tous', 'thème Pôles refusé tant que le corpus est vide');
+  assert(drawRaceText('poles'), 'corpus Pôles vide : le tirage retombe sur les textes ordinaires sans planter');
+
+  const poles = ['Aurore boreale sur la banquise, les aurores dansent au-dessus du pole nord ce soir.',
+    'Le manchot empereur couve son oeuf pendant tout l\'hiver austral, sans jamais quitter la glace ni manger.',
+    'Les ours blancs chassent le phoque au bord de la banquise, patients, immobiles pendant de longues heures de froid.',
+    'Sous la glace du pole sud, un lac cache depuis des millions d\'annees attend que les chercheurs viennent le sonder.',
+    'Au pole nord, la boussole devient folle : toutes les directions pointent vers le sud, et le soleil ne se couche plus.',
+    'Les icebergs derivent lentement vers le large, emportant avec eux des siecles de neige tassee et de silence blanc.'];
+  liveCorpus.poles.push(...poles);
+  try {
+    assert.equal((await get(`/state?room=${host.roomId}`)).polesCount, 6);
+    await post('/settings', { token: guest.token, textTheme: 'poles' });
+    assert.equal(await theme(host), 'tous', 'seul l’hôte change le thème');
+    await post('/settings', { token: host.token, textTheme: 'lune' });
+    assert.equal(await theme(host), 'tous', 'valeur hors liste refusée');
+    await post('/settings', { token: host.token, textTheme: 'poles' });
+    assert.equal(await theme(host), 'poles');
+    assert.equal(await theme(guest), 'poles', 'le thème est diffusé à tous les pilotes');
+    const drawn = Array.from({ length: 12 }, () => drawRaceText('poles'));
+    assert(drawn.every((text) => poles.includes(text)), 'thème Pôles : que des textes Pôles');
+    assert.equal(new Set(drawn.slice(0, 6)).size, 6, 'pas de répétition avant d’avoir épuisé le paquet');
+    guest.leave();
+    await post('/settings', { token: host.token, botsEnabled: false });
+    assert.equal((await post('/start', { token: host.token })).status, 204);
+    assert(poles.includes((await get(`/state?room=${host.roomId}`)).text), 'la course lancée en Pôles tire un texte Pôles');
+    await post('/settings', { token: host.token, textTheme: 'tous' });
+    assert.equal(await theme(host), 'tous', 'retour au thème ordinaire');
+    assert(Array.from({ length: 20 }, () => drawRaceText('tous')).every((text) => !poles.includes(text)), 'thème tous : jamais de texte Pôles');
+  } finally {
+    liveCorpus.poles.length = 0;
+    host.leave();
+  }
+}
+
 checkPunctureRule()
   .then(checkKeyNormalization)
   .then(checkServerReplay)
   .then(checkPlausibility)
   .then(checkTexts)
   .then(checkNetworkRace)
+  .then(checkTextTheme)
   .then(() => {
     console.log('OK');
     process.exit(0);

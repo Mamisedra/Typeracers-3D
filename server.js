@@ -23,6 +23,7 @@ const keyBackdateMs = 1000;
 const palette = [0xff3b1f, 0x2f7bff, 0x2fd67b, 0xffd21a, 0xb04dff, 0x19d3da, 0xff5fa2, 0xf2f2f2, 0xff8c1a, 0x8cff1a, 0x1a3cff, 0x8b5a2b];
 const carModels = ['rallye', 'coupe', 'pickup', 'buggy', 'moto', 'trottinette'];
 const mapNames = ['foret', 'ville', 'desert'];
+const textThemes = ['tous', 'poles'];
 
 const botProfiles = [
   { name: 'Vega', wordsPerMinute: 55, errorRate: 0.008 },
@@ -54,12 +55,14 @@ function pickLanguage() {
   return Object.keys(languageShares).find((language) => (roll -= languageShares[language]) < 0) ?? 'fr';
 }
 
-function drawRaceText() {
-  const language = pickLanguage();
+// Le thème « poles » est une pseudo-langue : paquet dédié, pas de tirage de langue.
+// Sans palier assez fourni, on pioche dans tout le thème (palier -1).
+function drawRaceText(theme = 'tous') {
+  const language = theme === 'poles' && corpus.poles.length ? 'poles' : pickLanguage();
   const tiers = textLengths.map((_, i) => i).filter((i) => textsOfLength(language, i).length >= minimumTextsPerLength);
-  const tier = pickRandom(tiers);
+  const tier = tiers.length || language !== 'poles' ? pickRandom(tiers) : -1;
   const key = `${language}-${tier}`;
-  if (!decks.get(key)?.length) decks.set(key, shuffled(textsOfLength(language, tier)));
+  if (!decks.get(key)?.length) decks.set(key, shuffled(tier < 0 ? corpus[language] : textsOfLength(language, tier)));
   return decks.get(key).pop();
 }
 
@@ -78,6 +81,8 @@ function snapshot(room) {
     botsEnabled: room.botsEnabled,
     map: room.map,
     punctureSeconds: room.punctureSeconds,
+    textTheme: room.textTheme,
+    polesCount: corpus.poles.length,
     racePunctureSeconds: race ? race.punctureSeconds : 0,
     players: [...room.members.values()].map(({ id, name, color, model }) => ({ id, name, color, model })),
     text: race ? race.text : '',
@@ -111,7 +116,7 @@ function createRace(room) {
   const drivers = [...humans, ...bots];
   const laneSpacing = drivers.length > 1 ? Math.min(3, 14 / (drivers.length - 1)) : 0;
   return {
-    text: drawRaceText(),
+    text: drawRaceText(room.textTheme),
     startAt: Date.now() + countdownMs,
     punctureSeconds: room.punctureSeconds,
     cars: drivers.map((driver, i) => ({
@@ -199,7 +204,7 @@ function recordKeys(player, report) {
 
 function findOrCreateRoom(requested, map) {
   if (requested !== 'new' && requested !== 'solo') return rooms.get(requested);
-  const room = { id: crypto.randomBytes(3).toString('hex'), solo: requested === 'solo', members: new Map(), race: null, botsEnabled: true, punctureSeconds: 2, map: mapNames.includes(map) ? map : 'foret' };
+  const room = { id: crypto.randomBytes(3).toString('hex'), solo: requested === 'solo', members: new Map(), race: null, botsEnabled: true, punctureSeconds: 2, textTheme: 'tous', map: mapNames.includes(map) ? map : 'foret' };
   rooms.set(room.id, room);
   return room;
 }
@@ -306,13 +311,14 @@ const server = http.createServer(async (request, response) => {
     if (allowed) startRace(player.room);
     response.writeHead(allowed ? 204 : 409).end();
   } else if (request.method === 'POST' && url.pathname === '/settings') {
-    const { token, botsEnabled, punctureSeconds, map } = await readJson(request);
+    const { token, botsEnabled, punctureSeconds, map, textTheme } = await readJson(request);
     const player = players.get(token);
     const allowed = Boolean(player) && player.id === hostId(player.room);
     if (allowed) {
       if (typeof botsEnabled === 'boolean') player.room.botsEnabled = botsEnabled;
       if (punctureChoices.includes(punctureSeconds)) player.room.punctureSeconds = punctureSeconds;
       if (mapNames.includes(map)) player.room.map = map;
+      if (textThemes.includes(textTheme) && (textTheme === 'tous' || corpus.poles.length)) player.room.textTheme = textTheme;
       broadcast(player.room);
     }
     response.writeHead(allowed ? 204 : 409).end();
@@ -334,4 +340,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { server, drawRaceText, looksInhuman, replayKey };
+module.exports = { server, corpus, drawRaceText, looksInhuman, replayKey };

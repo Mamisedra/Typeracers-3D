@@ -1263,7 +1263,7 @@ const carStyles = {
     decal: 0.3,
     lean: -0.9,
     flame: [0.1, 0.5],
-    dust: { size: 0.3, rate: 0.4, back: 0.3, spread: 0.2, rise: 0.5, decay: 1.8 }, // poussière : taille relative à la carte, débit relatif, distance derrière la roue arrière (m), dispersion (m), montée (m/s), dissipation (1/s)
+    dust: { size: 0.12, rate: 0.4, back: 0.2, spread: 0.2, rise: 0.5, decay: 1.8 }, // poussière : taille relative à la carte, débit relatif, distance derrière le bord arrière du pneu (m), dispersion (m), montée (m/s), dissipation (1/s)
     rider: 'moto',
   },
   trottinette: {
@@ -1272,7 +1272,7 @@ const carStyles = {
     door: null,
     lean: -0.25,
     flame: [0, 0.2],
-    dust: { size: 0.22, rate: 0.35, back: 0.25, spread: 0.15, rise: 0.4, decay: 1.8 },
+    dust: { size: 0.09, rate: 0.35, back: 0.2, spread: 0.15, rise: 0.4, decay: 1.8 },
     rider: 'trottinette',
   },
 };
@@ -1546,7 +1546,7 @@ function buildCarView(car, index) {
   if (car.name && car.id !== ownId) mesh.add(buildNameLabel(car.name));
   const pilot = seatPilot(body, style);
   scene.add(mesh);
-  return { car, mesh, body, pilot, wheels, wheelZ: wheels.map((wheel) => wheel.parent.position.z), radius, frontPivots, lean: style.lean ?? 0, dustStyle: style.dust, dust: style.dust && bikeDustFor(wanted, style.dust), rearLeftWheel: wheels[2] ?? wheels[1], flame, tailLight, pitch: 0, steer: 0, lastSpeed: car.speed, lastHeading: car.heading };
+  return { car, mesh, body, pilot, wheels, dustZ: style.dust && Math.min(...wheels.map((wheel) => wheel.parent.position.z - (wheel.userData.radius ?? radius))) - style.dust.back, radius, frontPivots, lean: style.lean ?? 0, dustStyle: style.dust, dust: style.dust && bikeDustFor(wanted, style.dust), rearLeftWheel: wheels[2] ?? wheels[1], flame, tailLight, pitch: 0, steer: 0, lastSpeed: car.speed, lastHeading: car.heading };
 }
 
 // Nuages de poussière : un pour les voitures, un par style de deux-roues (leur gabarit est autre, voir `dust` dans carStyles).
@@ -1636,9 +1636,8 @@ function updateCarView(view, time, dt) {
   const dustRate = (car.speed * 0.5 + (punctured ? 45 : 0)) * activeMap.dust.rate * (bikeDust?.rate ?? 1);
   if ((car.speed > 5 || punctured) && Math.random() < dustRate * dt) {
     if (bikeDust) {
-      // deux-roues : au sol, juste derrière la roue arrière
-      const behind = Math.min(...view.wheelZ) - bikeDust.back;
-      emitDust(view.dust, car.x + sinHeading * behind, y, car.z + cosHeading * behind, bikeDust.spread, 0.05);
+      // deux-roues : au sol, juste derrière le bord arrière du pneu (le nuage ne doit pas recouvrir la roue vue de la caméra de poursuite)
+      emitDust(view.dust, car.x + sinHeading * view.dustZ, y, car.z + cosHeading * view.dustZ, bikeDust.spread, 0.1);
     } else emitDust(dust, car.x - sinHeading * 2.2, y, car.z - cosHeading * 2.2);
   }
 }

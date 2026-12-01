@@ -240,6 +240,10 @@
   #hostControls.floating :is(#botsToggle, #hostMaps, #difficulty) { background: var(--glass); backdrop-filter: blur(10px); }
   #hostControls.floating :is(#hostMaps, #difficulty) { grid-template-columns: none; grid-auto-flow: column; align-items: center; }
   #hostControls.floating .label, #hostControls.floating .mapCard::before { display: none; }
+  /* flottant : le sélecteur de crevaison garde son libellé (« 1 s » seul ne dit rien) et des boutons séparés, sinon les quatre choix s'écrasent dans 134 px */
+  #hostControls.floating #difficulty { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(46px, auto)); gap: 4px 6px; }
+  #hostControls.floating #difficulty .label { display: block; margin-bottom: 0; }
+  #hostControls.floating #difficulty button { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); font-size: 16px; letter-spacing: .04em; }
   @media (max-width: 900px) {
     #lobbyPanel { grid-template-columns: 1fr; }
     #lobbyRoster, #botsToggle, #hostMaps, #difficulty, #lobbyFoot, #lobbyPanel > #hostControls > #startZone { grid-column: 1; grid-row: auto; }

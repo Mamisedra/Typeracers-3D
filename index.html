@@ -140,10 +140,10 @@
   #customizeTabs button[aria-selected="true"] { color: #fff; border-bottom-color: var(--accent); }
   #customizePanels { padding-top: 12px; min-height: 108px; }
   #skinChoices, #mapPicker { display: contents; }
-  :is(#modelChoices, #colorChoices, #mapChoices, #hostMaps, #difficulty) button { border: 1px solid var(--line); background: rgba(255, 255, 255, .08); font-size: 20px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; transition: transform .15s, box-shadow .15s, background .15s; }
-  :is(#modelChoices, #colorChoices, #mapChoices, #hostMaps, #difficulty) button:hover:not(:disabled) { background-color: rgba(255, 255, 255, .18); }
-  :is(#modelChoices, #colorChoices, #mapChoices, #hostMaps, #difficulty) button.selected { transform: scale(1.03); box-shadow: 0 0 0 2px var(--accent), 0 0 16px rgba(255, 122, 26, .5); }
-  :is(#modelChoices, #mapChoices, #hostMaps, #difficulty) button.selected { background-color: rgba(255, 122, 26, .2); }
+  :is(#modelChoices, #colorChoices, #mapChoices, #hostMaps, #difficulty, #textTheme) button { border: 1px solid var(--line); background: rgba(255, 255, 255, .08); font-size: 20px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; transition: transform .15s, box-shadow .15s, background .15s; }
+  :is(#modelChoices, #colorChoices, #mapChoices, #hostMaps, #difficulty, #textTheme) button:hover:not(:disabled) { background-color: rgba(255, 255, 255, .18); }
+  :is(#modelChoices, #colorChoices, #mapChoices, #hostMaps, #difficulty, #textTheme) button.selected { transform: scale(1.03); box-shadow: 0 0 0 2px var(--accent), 0 0 16px rgba(255, 122, 26, .5); }
+  :is(#modelChoices, #mapChoices, #hostMaps, #difficulty, #textTheme) button.selected { background-color: rgba(255, 122, 26, .2); }
   #modelChoices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #modelChoices button { padding: 12px 14px; border-radius: var(--radius); text-align: left; }
   #colorChoices { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px 8px; }
@@ -181,11 +181,11 @@
   body:has(#menu:not([hidden]), #lobby:not([hidden])) #muteButton { left: auto; right: var(--edge); margin-left: 0; }
   .hint { font-size: 16px; color: var(--muted); }
   #lobby { flex-direction: row; align-items: stretch; justify-content: flex-start; gap: 0; padding: 0; background: none; text-align: left; }
-  #lobbyPanel { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); grid-template-rows: auto repeat(3, auto) 1fr; gap: 12px 28px; width: min(920px, 72vw); }
+  #lobbyPanel { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); grid-template-rows: auto repeat(4, auto) 1fr; gap: 12px 28px; width: min(920px, 72vw); }
   #lobbyHead { grid-column: 1 / -1; }
   #lobby h1 { font-size: clamp(36px, 6vh, 56px); }
   #lobbyBody { display: contents; }
-  #lobbyRoster { grid-column: 1; grid-row: 2 / span 3; }
+  #lobbyRoster { grid-column: 1; grid-row: 2 / span 4; }
   #rosterTitle b { margin-left: 10px; color: var(--accent); }
   #lobbyPlayers { list-style: none; padding: 0; margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #lobbyPlayers li { display: flex; align-items: center; gap: 8px; height: clamp(46px, 7.4vh, 58px); padding: 0 8px 0 0; overflow: hidden; border: 1px solid var(--line); border-left: 4px solid var(--swatch); border-radius: var(--radius); background: rgba(255, 255, 255, .07); font-size: 22px; font-weight: 700; white-space: nowrap; }
@@ -199,16 +199,17 @@
   #lobbyPlayers .badges { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
   #lobbyPlayers em { padding: 0 7px; border-radius: 3px; background: var(--accent); color: #111; font-size: 14px; font-style: normal; font-weight: 700; letter-spacing: .1em; }
   #lobbyPlayers em.you { background: rgba(255, 255, 255, .88); }
-  #botsToggle, #hostMaps, #difficulty, #shareBox { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(255, 255, 255, .05); }
+  #botsToggle, #hostMaps, #difficulty, #textTheme, #shareBox { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(255, 255, 255, .05); }
   #botsToggle { grid-column: 2; grid-row: 2; }
   #hostMaps { grid-column: 2; grid-row: 3; gap: 8px; }
   #difficulty { grid-column: 2; grid-row: 4; display: grid; grid-template-columns: repeat(4, 1fr); }
-  #hostMaps .label, #difficulty .label { grid-column: 1 / -1; margin-bottom: 6px; }
-  #difficulty button { position: relative; padding: 8px 0; text-align: center; border-radius: 0; }
-  #difficulty button + button { border-left: 0; }
-  #difficulty button:nth-of-type(1) { border-radius: var(--radius) 0 0 var(--radius); }
-  #difficulty button:nth-of-type(4) { border-radius: 0 var(--radius) var(--radius) 0; }
-  #difficulty button.selected { z-index: 1; }
+  #textTheme { grid-column: 2; grid-row: 5; display: grid; grid-template-columns: repeat(2, 1fr); }
+  #hostMaps .label, #difficulty .label, #textTheme .label { grid-column: 1 / -1; margin-bottom: 6px; }
+  :is(#difficulty, #textTheme) button { position: relative; padding: 8px 0; text-align: center; border-radius: 0; }
+  :is(#difficulty, #textTheme) button + button { border-left: 0; }
+  :is(#difficulty, #textTheme) button:first-of-type { border-radius: var(--radius) 0 0 var(--radius); }
+  :is(#difficulty, #textTheme) button:last-of-type { border-radius: 0 var(--radius) var(--radius) 0; }
+  :is(#difficulty, #textTheme) button.selected { z-index: 1; }
   #hostControls.readonly .label::after { content: " · lecture seule"; }
   #hostControls button:disabled { cursor: default; }
   #hostControls button:disabled:not(.selected) { opacity: .5; }
@@ -219,7 +220,7 @@
   #botsToggle input:checked { background: var(--accent); }
   #botsToggle input:checked::after { left: 27px; }
   #botsToggle input:disabled { opacity: .6; }
-  #lobbyFoot { grid-column: 1; grid-row: 5; align-self: end; display: flex; align-items: stretch; gap: 12px; }
+  #lobbyFoot { grid-column: 1; grid-row: 6; align-self: end; display: flex; align-items: stretch; gap: 12px; }
   #shareBox { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; }
   #shareBox .label { grid-column: 1 / -1; }
   #shareLink { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; }
@@ -230,23 +231,25 @@
   #leaveButton:hover { color: #fff; }
   #leaveButton kbd { margin-left: 8px; font-size: 14px; }
   #startZone { display: flex; flex-direction: column; gap: 8px; }
-  #lobbyPanel > #hostControls > #startZone { grid-column: 2; grid-row: 5; align-self: end; }
+  #lobbyPanel > #hostControls > #startZone { grid-column: 2; grid-row: 6; align-self: end; }
   #startButton { padding: 12px 16px; border: 0; background: var(--accent); color: #111; font-size: 28px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; text-align: center; cursor: pointer; transition: transform .15s, background .15s; }
   #startButton:hover { background: #ff9648; transform: scale(1.03); }
   #startZone .cta { font-size: 18px; text-align: center; color: #fff; }
   #lobbyPanel > #hostControls { display: contents; }
   #hostControls.floating { position: fixed; bottom: 4%; left: 0; right: 0; z-index: 1; display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 10px; padding: 0 16px; }
   #hostControls.floating #startZone { justify-content: center; }
-  #hostControls.floating :is(#botsToggle, #hostMaps, #difficulty) { background: var(--glass); backdrop-filter: blur(10px); }
-  #hostControls.floating :is(#hostMaps, #difficulty) { grid-template-columns: none; grid-auto-flow: column; align-items: center; }
+  #hostControls.floating :is(#botsToggle, #hostMaps, #difficulty, #textTheme) { background: var(--glass); backdrop-filter: blur(10px); }
+  #hostControls.floating :is(#hostMaps, #difficulty, #textTheme) { grid-template-columns: none; grid-auto-flow: column; align-items: center; }
   #hostControls.floating .label, #hostControls.floating .mapCard::before { display: none; }
   /* flottant : le sélecteur de crevaison garde son libellé (« 1 s » seul ne dit rien) et des boutons séparés, sinon les quatre choix s'écrasent dans 134 px */
-  #hostControls.floating #difficulty { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(46px, auto)); gap: 4px 6px; }
-  #hostControls.floating #difficulty .label { display: block; margin-bottom: 0; }
-  #hostControls.floating #difficulty button { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); font-size: 16px; letter-spacing: .04em; }
+  #hostControls.floating :is(#difficulty, #textTheme) { grid-auto-flow: row; gap: 4px 6px; }
+  #hostControls.floating #difficulty { grid-template-columns: repeat(4, minmax(46px, auto)); }
+  #hostControls.floating #textTheme { grid-template-columns: repeat(2, minmax(46px, auto)); }
+  #hostControls.floating :is(#difficulty, #textTheme) .label { display: block; margin-bottom: 0; }
+  #hostControls.floating :is(#difficulty, #textTheme) button { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); font-size: 16px; letter-spacing: .04em; }
   @media (max-width: 900px) {
     #lobbyPanel { grid-template-columns: 1fr; }
-    #lobbyRoster, #botsToggle, #hostMaps, #difficulty, #lobbyFoot, #lobbyPanel > #hostControls > #startZone { grid-column: 1; grid-row: auto; }
+    #lobbyRoster, #botsToggle, #hostMaps, #difficulty, #textTheme, #lobbyFoot, #lobbyPanel > #hostControls > #startZone { grid-column: 1; grid-row: auto; }
   }
   #connection { position: fixed; top: 0; left: 0; right: 0; padding: 6px; text-align: center; background: var(--danger); font-weight: 700; z-index: 2; }
   #connection:empty { display: none; }
@@ -378,6 +381,10 @@
     <button data-seconds="2">2 s</button>
     <button data-seconds="3">3 s</button>
     <button data-seconds="5">5 s</button>
+  </div>
+  <div id="textTheme"><div class="label">Textes</div>
+    <button data-theme="tous">Tous</button>
+    <button data-theme="poles">Pôles</button>
   </div>
   <div id="startZone">
     <button id="startButton" type="button">Lancer la course</button>
@@ -1834,6 +1841,8 @@ let lobbyPlayers = [];
 let hostId = null;
 let botsEnabled = true;
 let punctureSeconds = 2;
+let textTheme = 'tous';
+let polesCount = 0;
 let clockOffset = 0;
 let ownToken = null;
 let pendingKeys = [];
@@ -2089,7 +2098,13 @@ function updateHostControls(visible, raceExists) {
   controls.hidden = !visible;
   element('botsEnabled').checked = botsEnabled;
   element('botsEnabled').disabled = !isHost;
-  for (const button of controls.querySelectorAll('button[data-seconds], button[data-map]')) button.disabled = !isHost;
+  for (const button of controls.querySelectorAll('button[data-seconds], button[data-map], button[data-theme]')) button.disabled = !isHost;
+  for (const button of element('textTheme').querySelectorAll('button')) {
+    const empty = button.dataset.theme === 'poles' && polesCount === 0;
+    markSelected(button, button.dataset.theme === textTheme);
+    button.disabled = !isHost || empty;
+    button.title = empty ? 'Aucun texte pour l’instant' : '';
+  }
   for (const button of element('difficulty').querySelectorAll('button')) markSelected(button, Number(button.dataset.seconds) === punctureSeconds);
   for (const button of element('hostMaps').querySelectorAll('button')) markSelected(button, maps[button.dataset.map] === activeMap);
   element('startButton').hidden = !isHost;
@@ -2205,6 +2220,8 @@ function applySnapshot(remote) {
   hostId = remote.hostId;
   botsEnabled = remote.botsEnabled;
   punctureSeconds = remote.punctureSeconds;
+  textTheme = remote.textTheme;
+  polesCount = remote.polesCount;
   applyMap(remote.map);
   if (remote.startAt !== race.startAt) adoptRace(remote);
   for (const { id, typed, punctures, penaltyUntil, finished, finishTime, unranked } of remote.cars) {
@@ -2261,6 +2278,12 @@ element('difficulty').addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
   post('/settings', { token: ownToken, punctureSeconds: Number(button.dataset.seconds) });
+  button.blur();
+});
+element('textTheme').addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  post('/settings', { token: ownToken, textTheme: button.dataset.theme });
   button.blur();
 });
 element('hostMaps').addEventListener('click', (event) => {

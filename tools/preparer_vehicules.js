@@ -253,6 +253,42 @@ async function main([kind, source, out, photo]) {
     const rng = (k) => [Math.min(...pts.map((p) => p[k])), Math.max(...pts.map((p) => p[k]))];
     centers[s] = { x: (rng(0)[0] + rng(0)[1]) / 2, y: (rng(1)[0] + rng(1)[1]) / 2, z: (rng(2)[0] + rng(2)[1]) / 2, r: (rng(1)[1] - rng(1)[0]) / 2 };
   }
+  // redresse chaque roue : l'axe réel de l'essieu (plus petite composante principale des sommets du pneu) doit être l'axe x du nœud, autour duquel le jeu la fait tourner.
+  // Sur la moto d'origine l'avant est penché de ~17° et l'arrière de ~7° : en tournant autour de x, le pneu balayait le côté (voile, vu de face). Sous 0,5° (la trottinette) on ne touche à rien.
+  for (const s of ['f', 'r']) {
+    const wheel = wheelTris.filter((t) => sideOf(t) === s);
+    const tyrePts = wheel.filter((t) => t.material === 'tire').flatMap((t) => [t.a, t.b, t.c]);
+    const mean = [0, 1, 2].map((k) => tyrePts.reduce((sum, p) => sum + p[k], 0) / tyrePts.length);
+    const cov = [0, 1, 2].map((i) => [0, 1, 2].map((j) => tyrePts.reduce((sum, p) => sum + (p[i] - mean[i]) * (p[j] - mean[j]), 0)));
+    const trace = cov[0][0] + cov[1][1] + cov[2][2];
+    let axis = [1, 0.3, 0.2]; // itération sur (trace·I − cov) : converge vers le vecteur propre de la plus petite valeur propre
+    for (let i = 0; i < 300; i++) {
+      const next = [0, 1, 2].map((r) => trace * axis[r] - [0, 1, 2].reduce((sum, c) => sum + cov[r][c] * axis[c], 0));
+      const norm = Math.hypot(...next);
+      axis = next.map((x) => x / norm);
+    }
+    if (axis[0] < 0) axis = axis.map((x) => -x);
+    const tilt = (Math.acos(Math.min(1, axis[0])) * 180) / Math.PI;
+    console.log(`roue ${s} : axe`, axis.map((x) => +x.toFixed(4)), `écart ${tilt.toFixed(2)}°`);
+    if (tilt < 0.5) continue;
+    // rotation de Rodrigues qui amène `axis` sur +x, autour du centre des sommets du pneu
+    const k = [0, axis[2], -axis[1]].map((x) => x / Math.hypot(axis[1], axis[2])); // axis × x, normalisé
+    const sin = Math.sin((tilt * Math.PI) / 180), cos = axis[0];
+    const turn = (v) => {
+      const dot = k[0] * v[0] + k[1] * v[1] + k[2] * v[2];
+      const cross = [k[1] * v[2] - k[2] * v[1], k[2] * v[0] - k[0] * v[2], k[0] * v[1] - k[1] * v[0]];
+      return [0, 1, 2].map((i) => v[i] * cos + cross[i] * sin + k[i] * dot * (1 - cos));
+    };
+    for (const t of wheel) {
+      for (const key of ['a', 'b', 'c']) t[key] = turn(t[key].map((x, i) => x - mean[i])).map((x, i) => x + mean[i]);
+      t.n = t.n.map(turn);
+    }
+  }
+  for (const s of ['f', 'r']) {
+    const pts = tyres.filter((t) => sideOf(t) === s).flatMap((t) => [t.a, t.b, t.c]);
+    const rng = (k) => [Math.min(...pts.map((p) => p[k])), Math.max(...pts.map((p) => p[k]))];
+    centers[s] = { x: (rng(0)[0] + rng(0)[1]) / 2, y: (rng(1)[0] + rng(1)[1]) / 2, z: (rng(2)[0] + rng(2)[1]) / 2, r: (rng(1)[1] - rng(1)[0]) / 2 };
+  }
   // le plan de symétrie du véhicule passe par le milieu des deux roues (le cadre brut est décentré par les accessoires latéraux) : le pilote est posé sur x = 0
   const recentre = -(centers.f.x + centers.r.x) / 2;
   for (const t of tris) for (const p of [t.a, t.b, t.c]) p[0] += recentre;

@@ -1275,7 +1275,7 @@ const carStyles = {
     wheels: ['wheel_f', 'wheel_r'],
     door: null,
     lean: -0.25,
-    flame: [0, 0.2],
+    flame: [0, 0.22],
     dust: { size: 0.09, rate: 0.35, back: 0.2, spread: 0.15, rise: 0.4, decay: 1.8 },
     rider: 'trottinette',
   },
@@ -1346,8 +1346,8 @@ const paintByColor = new Map();
 // (la main passe par-dessus, doigts vers l'avant puis refermés autour).
 const riderPoses = {
   moto: { hips: [0, 0.91, -0.36], lean: 1.05, grips: [[0.29, 0.83, 0.325, 0.02, [0.389, -0.379, -0.84]], [-0.243, 0.926, 0.436, 0.02, [-0.667, 0.264, -0.697]]], slope: 0.35, feet: [[0.2, 0.49, -0.2], [-0.2, 0.49, -0.2]], toe: [0, -0.12, 0.17], knee: [0.5, 0.15, 1], elbow: [1.5, -0.3, -0.2] },
-  // debout sur le plateau (dessus à y = 0,217 derrière, 0,232 devant), semelles à plat : la cheville est à 0,079 au-dessus de la semelle
-  trottinette: { hips: [0, 1.276, -0.07], lean: 0.02, grips: [[0.18, 1.213, 0.274, 0.0175, [1, 0, 0]], [-0.18, 1.213, 0.274, 0.0175, [-1, 0, 0]]], slope: 0.2, feet: [[0.04, 0.311, 0.065], [-0.04, 0.296, -0.19]], toe: [0, -0.048, 0.159], knee: [0.3, 0.1, 1], elbow: [1, -0.3, -0.2] },
+  // debout sur le plateau (dessus à y = 0,24 derrière, 0,26 devant, l'avant du pied sur le point le plus haut), semelles à plat : la cheville est à 0,079 au-dessus de la semelle
+  trottinette: { hips: [0, 1.3, -0.05], lean: 0.02, grips: [[0.205, 1.373, 0.312, 0.02, [1, 0, 0]], [-0.205, 1.373, 0.312, 0.02, [-1, 0, 0]]], slope: 0.2, feet: [[0.04, 0.338, 0.1], [-0.04, 0.32, -0.17]], toe: [0, -0.048, 0.159], knee: [0.3, 0.1, 1], elbow: [1, -0.3, -0.2] },
 };
 
 const gripCurlDegrees = 70; // enroulement de chaque phalange autour de la poignée

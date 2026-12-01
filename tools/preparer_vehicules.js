@@ -28,9 +28,9 @@ const CONFIG = {
     classified: 'CHASSIS_Bike_0',
   },
   trottinette: {
-    scale: 0.97, // 1,2 m de long et de haut à l'origine -> 1,16 m de long, guidon à 1,18 m (Xiaomi réelle : 1,08 x 1,14 m)
+    scale: 1.106, // 1,2 m de long et de haut à l'origine -> 1,33 m de long, guidon à 1,39 m : agrandie de 14 % pour ne pas sembler jouet à côté d'un pilote de 1,92 m (Xiaomi réelle : 1,08 x 1,14 m)
     lift: 0.07,
-    dropBox: [0.06, 0.115, -0.25, -0.2, 0.15], // [x0, x1, z0, z1, ymax] : la petite béquille sous l'arrière du plateau, soudée au maillage du cadre (pas un composant à part)
+    dropBox: [0.0684, 0.131, -0.285, -0.228, 0.161], // [x0, x1, z0, z1, ymax] : la petite béquille sous l'arrière du plateau, soudée au maillage du cadre (pas un composant à part)
     drop: ['Xiaomi_0'], // la pastille du logo
     wheelMeshes: ['Black_0', 'Metallic_0'], // pneus et disque du moteur-roue
     wheelCylinderTest: true, // + les composants connexes d'autres maillages entièrement dans le disque d'une roue

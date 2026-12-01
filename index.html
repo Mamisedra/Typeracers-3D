@@ -1340,13 +1340,20 @@ const paintByColor = new Map();
 
 // Pose d'un pilote debout ou assis sur un deux-roues, sans animation : on fixe les rotations des os une fois.
 // Tout est donné en points du repère du véhicule (x = gauche, y = haut, z = avant), pour le côté gauche ; le droit est le miroir
-// (sauf `feet`, une paire gauche/droite). `lean` : inclinaison du buste vers l'avant (rad), `knee`/`elbow` : où plie le genou/le coude.
+// (sauf `feet`, une paire gauche/droite). `lean` : inclinaison du buste vers l'avant (rad), `knee`/`elbow` : où plie le genou/le coude,
+// `toe` : direction du pied (cheville vers orteils), `grips` : pour la main gauche puis la droite, la poignée tenue : [x, y, z, rayon, axe vers
+// l'extérieur] (l'axe n'est pas toujours le long de x : les poignées de la moto sont inclinées), `slope` : pente descendante de la main
+// (la main passe par-dessus, doigts vers l'avant puis refermés autour).
 const riderPoses = {
-  moto: { hips: [0, 0.91, -0.36], lean: 1.05, hands: [0.29, 0.94, 0.32], feet: [[0.2, 0.49, -0.2], [-0.2, 0.49, -0.2]], knee: [0.5, 0.15, 1], elbow: [1.5, -0.3, -0.2] },
-  trottinette: { hips: [0, 1.13, -0.1], lean: 0.05, hands: [0.2, 1.27, 0.2], feet: [[0.07, 0.31, 0.08], [-0.07, 0.31, -0.2]], knee: [0.3, 0.1, 1], elbow: [1, -0.3, -0.2] },
+  moto: { hips: [0, 0.91, -0.36], lean: 1.05, grips: [[0.29, 0.83, 0.325, 0.02, [0.389, -0.379, -0.84]], [-0.243, 0.926, 0.436, 0.02, [-0.667, 0.264, -0.697]]], slope: 0.35, feet: [[0.2, 0.49, -0.2], [-0.2, 0.49, -0.2]], toe: [0, -0.12, 0.17], knee: [0.5, 0.15, 1], elbow: [1.5, -0.3, -0.2] },
+  // debout sur le plateau (dessus à y = 0,217 derrière, 0,232 devant), semelles à plat : la cheville est à 0,079 au-dessus de la semelle
+  trottinette: { hips: [0, 1.276, -0.07], lean: 0.02, grips: [[0.18, 1.213, 0.274, 0.0175, [1, 0, 0]], [-0.18, 1.213, 0.274, 0.0175, [-1, 0, 0]]], slope: 0.2, feet: [[0.04, 0.311, 0.065], [-0.04, 0.296, -0.19]], toe: [0, -0.048, 0.159], knee: [0.3, 0.1, 1], elbow: [1, -0.3, -0.2] },
 };
 
-function poseRider(rider, { hips: hipsAt, lean, hands, feet, knee, elbow }) {
+const gripCurlDegrees = 70; // enroulement de chaque phalange autour de la poignée
+const thumbSwingRadians = 0;
+
+function poseRider(rider, { hips: hipsAt, lean, grips, slope, feet, toe, knee, elbow }) {
   const bone = (name) => rider.getObjectByName(`mixamorig${name}`); // GLTFLoader retire le « : » des noms Mixamo
   const at = (node) => node.getWorldPosition(new THREE.Vector3());
   const vec = ([x, y, z]) => new THREE.Vector3(x, y, z);
@@ -1374,6 +1381,47 @@ function poseRider(rider, { hips: hipsAt, lean, hands, feet, knee, elbow }) {
     aim(mid, end, origin.clone().addScaledVector(direction, reach));
   };
 
+  // tourne l'os autour d'un axe du monde, sans bouger sa position
+  const turn = (node, axis, angle) => {
+    rider.updateMatrixWorld(true);
+    const world = node.getWorldQuaternion(new THREE.Quaternion()).premultiply(new THREE.Quaternion().setFromAxisAngle(axis, angle));
+    node.quaternion.copy(node.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));
+  };
+  // main refermée sur la poignée : le poignet est placé par `limb`, puis la main est orientée et les doigts enroulés (repère : doigts, travers, paume)
+  const gripFrame = (index, side) => {
+    const [x, y, z, radius, out] = grips[index];
+    const across = vec(out).normalize().negate(); // du petit doigt vers l'index : vers l'intérieur de la moto
+    const forward = vec([0, -slope, 1]).normalize();
+    forward.addScaledVector(across, -forward.dot(across)).normalize();
+    const palm = forward.clone().cross(across).multiplyScalar(side);
+    return { forward, across, palm, knuckle: vec([x, y, z]).addScaledVector(palm, -(radius + 0.012)) };
+  };
+  const wristFor = (name, index, side) => {
+    const { forward, knuckle } = gripFrame(index, side);
+    return knuckle.addScaledVector(forward, -bone(`${name}HandMiddle1`).position.length());
+  };
+  const closeHand = (name, index, side) => {
+    const { forward, across, palm } = gripFrame(index, side);
+    const hand = bone(`${name}Hand`);
+    // repère de la main dans ses propres coordonnées, avec la même convention de côté que dans le monde
+    const fingerLocal = bone(`${name}HandMiddle1`).position.clone().normalize();
+    const acrossLocal = bone(`${name}HandIndex1`).position.clone().sub(bone(`${name}HandPinky1`).position);
+    acrossLocal.addScaledVector(fingerLocal, -acrossLocal.dot(fingerLocal)).normalize();
+    const palmLocal = fingerLocal.clone().cross(acrossLocal).multiplyScalar(side);
+    const inWorld = new THREE.Matrix4().makeBasis(forward, across, palm);
+    const inHand = new THREE.Matrix4().makeBasis(fingerLocal, acrossLocal, palmLocal);
+    const world = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().multiplyMatrices(inWorld, inHand.transpose()));
+    rider.updateMatrixWorld(true);
+    hand.quaternion.copy(hand.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));
+    const curl = Math.sign(across.clone().cross(forward).dot(palm)) * (Math.PI / 180) * gripCurlDegrees;
+    for (const finger of ['Index', 'Middle', 'Ring', 'Pinky']) {
+      for (const phalanx of [1, 2, 3]) turn(bone(`${name}Hand${finger}${phalanx}`), across, curl);
+    }
+    // pouce : il s'oppose aux doigts et passe sous la poignée
+    turn(bone(`${name}HandThumb1`), forward, side * thumbSwingRadians);
+    for (const phalanx of [1, 2, 3]) turn(bone(`${name}HandThumb${phalanx}`), across, curl * 0.9);
+  };
+
   const hips = bone('Hips');
   rider.updateMatrixWorld(true);
   hips.position.copy(hips.parent.worldToLocal(vec(hipsAt)));
@@ -1388,10 +1436,11 @@ function poseRider(rider, { hips: hipsAt, lean, hands, feet, knee, elbow }) {
   const head = spine[4];
   const headWorld = head.getWorldQuaternion(new THREE.Quaternion()).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -lean * 0.4));
   head.quaternion.copy(head.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(headWorld));
-  for (const [side, name, foot] of [[1, 'Left', feet[0]], [-1, 'Right', feet[1]]]) {
-    limb(bone(`${name}Arm`), bone(`${name}ForeArm`), bone(`${name}Hand`), mirror(side, hands), mirror(side, elbow));
+  for (const [index, [side, name, foot]] of [[1, 'Left', feet[0]], [-1, 'Right', feet[1]]].entries()) {
+    limb(bone(`${name}Arm`), bone(`${name}ForeArm`), bone(`${name}Hand`), wristFor(name, index, side), mirror(side, elbow));
+    closeHand(name, index, side);
     limb(bone(`${name}UpLeg`), bone(`${name}Leg`), bone(`${name}Foot`), vec(foot), mirror(side, knee));
-    aim(bone(`${name}Foot`), bone(`${name}ToeBase`), at(bone(`${name}Foot`)).add(vec([0, -0.12, 0.17])));
+    aim(bone(`${name}Foot`), bone(`${name}ToeBase`), at(bone(`${name}Foot`)).add(vec(toe)));
   }
   rider.updateMatrixWorld(true);
   // pose figée : plus de recalcul des matrices locales, et pas de culling sur une sphère calculée avant la pose

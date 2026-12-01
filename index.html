@@ -1350,8 +1350,11 @@ const riderPoses = {
   trottinette: { hips: [0, 1.3, -0.05], lean: 0.02, grips: [[0.205, 1.373, 0.312, 0.02, [1, 0, 0]], [-0.205, 1.373, 0.312, 0.02, [-1, 0, 0]]], slope: 0.2, feet: [[0.04, 0.338, 0.1], [-0.04, 0.32, -0.17]], toe: [0, -0.048, 0.159], knee: [0.3, 0.1, 1], elbow: [1, -0.3, -0.2] },
 };
 
-const gripCurlDegrees = 70; // enroulement de chaque phalange autour de la poignée
-const thumbSwingRadians = 0;
+const gripFlesh = 0.014; // épaisseur de chair entre l'os du doigt et la poignée
+const thumbFlesh = 0.01;
+const thumbUnderRadians = -0.25; // où le pouce se pose sous la poignée : 0 = pile dessous, positif = vers l'avant
+const thumbTipRadians = 0.6;
+const thumbPoleAcross = 0.3;
 
 function poseRider(rider, { hips: hipsAt, lean, grips, slope, feet, toe, knee, elbow }) {
   const bone = (name) => rider.getObjectByName(`mixamorig${name}`); // GLTFLoader retire le « : » des noms Mixamo
@@ -1413,13 +1416,24 @@ function poseRider(rider, { hips: hipsAt, lean, grips, slope, feet, toe, knee, e
     const world = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().multiplyMatrices(inWorld, inHand.transpose()));
     rider.updateMatrixWorld(true);
     hand.quaternion.copy(hand.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));
-    const curl = Math.sign(across.clone().cross(forward).dot(palm)) * (Math.PI / 180) * gripCurlDegrees;
+    // chaque phalange est une corde du cercle que décrit le doigt autour de la poignée : son angle vient de sa longueur, pas d'une valeur fixe
+    const sense = Math.sign(across.clone().cross(forward).dot(palm));
+    const wrap = grips[index][3] + gripFlesh;
+    const center = vec(grips[index].slice(0, 3));
+    rider.updateMatrixWorld(true);
     for (const finger of ['Index', 'Middle', 'Ring', 'Pinky']) {
-      for (const phalanx of [1, 2, 3]) turn(bone(`${name}Hand${finger}${phalanx}`), across, curl);
+      const joints = [1, 2, 3].map((n) => bone(`${name}Hand${finger}${n}`));
+      const lengths = [at(joints[1]).distanceTo(at(joints[0])), at(joints[2]).distanceTo(at(joints[1]))];
+      lengths.push(lengths[1] * 0.8); // pas d'os au bout du doigt : la dernière phalange fait 0,8 de la précédente
+      const arcs = lengths.map((length) => 2 * Math.asin(Math.min(length / (2 * wrap), 1)));
+      [arcs[0] / 2, (arcs[0] + arcs[1]) / 2, (arcs[1] + arcs[2]) / 2].forEach((angle, i) => turn(joints[i], across, sense * angle));
     }
-    // pouce : il s'oppose aux doigts et passe sous la poignée
-    turn(bone(`${name}HandThumb1`), forward, side * thumbSwingRadians);
-    for (const phalanx of [1, 2, 3]) turn(bone(`${name}HandThumb${phalanx}`), across, curl * 0.9);
+    // pouce : il vient de l'arrière, passe sous la poignée en tournant à l'inverse des doigts, et se pose en face de l'index
+    const thumb = [1, 2, 3].map((n) => bone(`${name}HandThumb${n}`));
+    const slot = at(bone(`${name}HandIndex1`)).sub(center).dot(across);
+    const under = palm.clone().multiplyScalar(Math.cos(thumbUnderRadians)).addScaledVector(forward, Math.sin(thumbUnderRadians));
+    limb(thumb[0], thumb[1], thumb[2], center.clone().addScaledVector(across, slot).addScaledVector(under, grips[index][3] + thumbFlesh), forward.clone().negate().addScaledVector(across, thumbPoleAcross));
+    turn(thumb[2], across, -sense * thumbTipRadians);
   };
 
   const hips = bone('Hips');

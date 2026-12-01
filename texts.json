@@ -108,5 +108,12 @@
     "Ladim-boatavo ny olombelona : iray fototra, fa maro rantsana. Maro, ka tsy mahalava amalona.",
     "Ny tsinjaka maro mahay, fa ny dada no sarotra ianarana. Ny saboy maro maiva-mavesatra."
   ],
-  "poles": []
+  "poles": [
+    "Un choix technique non écrit se verra soulevé de nouveau un jour : pour éviter cela on écrit le choix dans une ADR (Architecture Decision Record).",
+    "On ne clôt pas un incident sans écrire sa cause et le contrôle qui l'aurait arrêté. Sans ces éléments, l'incident est voué à se reproduire.",
+    "Le plugin redsmite se mesure chaque vendredi, en effet c'est la base de l'amélioration de cet outil, et une version du plugin qui ne fait rien bouger n'a rien amélioré.",
+    "L'expertise tech c'est répondre de la réussite technique des projets, des choix de technologie, autant pour les incidents que la production. Eventuellement, c'est aussi répondre du plugin redsmite, mesuré chaque vendredi et amélioré version après version par et avec les développeurs.",
+    "Si personne ne se sert d'un produit, ce n'est forcément pas la faute de la personne, c'est la faute du produit. On doit alors améliorer le produit.",
+    "Le Responsable technique d'un incident : c'est la personne nommée dans la tranche d'heure pour le prendre en charge jusqu'à sa clôture."
+  ]
 }

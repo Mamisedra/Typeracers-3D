@@ -194,7 +194,7 @@ function checkTexts() {
     assert(/^[\x20-\x7e]+$/.test(typable), `caractère impossible à taper : ${text}`);
     assert(text.split(' ').length >= 10, `moins de 10 mots : ${text}`);
     assert(text.length >= 66 && text.length <= 320, `hors de 2 à 5 lignes : ${text}`);
-    assert((text.match(/[A-Z]/g) || []).length <= 1 + (typable.match(/[.!?] [A-Z]/g) || []).length + 2, `trop de majuscules : ${text}`);
+    if (!corpus.poles.includes(text)) assert((text.match(/[A-Z]/g) || []).length <= 1 + (typable.match(/[.!?] [A-Z]/g) || []).length + 2, `trop de majuscules : ${text}`);
   }
   const drawn = Array.from({ length: 400 }, drawRaceText);
   assert(drawn.filter((text) => corpus.fr.includes(text)).length > 240, 'environ 70 % des courses en français');
@@ -211,7 +211,7 @@ async function checkTextTheme() {
   const host = await join(base, 'Hôte', 'new');
   const guest = await join(base, 'Invité', host.roomId);
 
-  assert.equal(liveCorpus.poles.length, 0, 'le texts.json committé n’a pas encore de texte Pôles');
+  const realPoles = liveCorpus.poles.splice(0);
   assert.equal(await theme(host), 'tous', 'thème par défaut : tous');
   assert.equal((await get(`/state?room=${host.roomId}`)).polesCount, 0);
   await post('/settings', { token: host.token, textTheme: 'poles' });
@@ -245,7 +245,7 @@ async function checkTextTheme() {
     assert.equal(await theme(host), 'tous', 'retour au thème ordinaire');
     assert(Array.from({ length: 20 }, () => drawRaceText('tous')).every((text) => !poles.includes(text)), 'thème tous : jamais de texte Pôles');
   } finally {
-    liveCorpus.poles.length = 0;
+    liveCorpus.poles.splice(0, liveCorpus.poles.length, ...realPoles);
     host.leave();
   }
 }

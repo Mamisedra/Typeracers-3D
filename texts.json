@@ -114,6 +114,12 @@
     "Le plugin redsmite se mesure chaque vendredi, en effet c'est la base de l'amélioration de cet outil, et une version du plugin qui ne fait rien bouger n'a rien amélioré.",
     "L'expertise tech c'est répondre de la réussite technique des projets, des choix de technologie, autant pour les incidents que la production. Éventuellement, c'est aussi répondre du plugin redsmite, mesuré chaque vendredi et amélioré version après version par et avec les développeurs.",
     "Si personne ne se sert d'un produit, ce n'est pas forcément la faute de la personne, c'est la faute du produit. On doit alors améliorer le produit.",
-    "Le Responsable technique d'un incident : c'est la personne nommée dans la tranche d'heure pour le prendre en charge jusqu'à sa clôture."
+    "Le Responsable technique d'un incident : c'est la personne nommée dans la tranche d'heure pour le prendre en charge jusqu'à sa clôture.",
+    "La cybersécurité c'est répondre de la protection des projets, des accès et des données, autant pour la prévention que pour la gestion des incidents de sécurité.",
+    "On ne donne pas un accès sans savoir qui le demande, pour quel projet et jusqu'à quand. Un accès sans date de fin finit toujours par être oublié.",
+    "Un secret écrit dans le code se verra exposé un jour : pour éviter cela on range les clés dans un coffre et on les change dès qu'un doute existe.",
+    "Une faille signalée se traite comme un incident : elle a un responsable nommé, une cause écrite et un contrôle qui l'empêchera de revenir.",
+    "Si quelqu'un contourne une règle de sécurité, ce n'est pas forcément sa faute, c'est peut-être la règle qui gêne le travail. On doit alors améliorer la règle.",
+    "La cybersécurité ne se juge pas au nombre d'outils installés mais aux incidents évités. Chaque incident est analysé jusqu'à sa cause, et le contrôle qui l'aurait arrêté est ajouté pour que la même faille ne se reproduise pas sur un autre projet."
   ]
 }

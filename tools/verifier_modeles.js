@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Compare deux versions d'un .glb par le GLTFLoader de vendor/three : sommets, triangles, erreur max par attribut.
 // Usage : node tools/verifier_modeles.js ancien.glb nouveau.glb   (textures ignorées : pas de DOM)
+//         node tools/verifier_modeles.js modele.glb               (un seul fichier : il se charge, ses animations sont listées, il tient sous 2 Mo)
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -25,6 +26,15 @@ async function main([oldFile, newFile]) {
   const three = pathToFileURL(path.join(root, 'build/three.module.js')).href;
   register(`data:text/javascript,export async function resolve(s,c,n){return s==='three'?{url:${JSON.stringify(three)},shortCircuit:true}:n(s,c)}`);
   const { GLTFLoader } = await import(pathToFileURL(path.join(root, 'examples/jsm/loaders/GLTFLoader.js')));
+  if (!newFile) {
+    const g = await load(oldFile, GLTFLoader);
+    const size = fs.statSync(oldFile).size;
+    let tris = 0, skinned = 0;
+    g.scene.traverse((o) => { if (o.geometry) tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; if (o.isSkinnedMesh) skinned++; });
+    if (size > 2e6) throw new Error(`${(size / 1e6).toFixed(2)} Mo : au-dessus du budget de 2 Mo`);
+    console.log(`${path.basename(oldFile)}: OK ${(size / 1e6).toFixed(2)} Mo, ${tris} triangles, ${skinned} maillage(s) skinné(s), animations ${g.animations.map((a) => `${a.name} ${a.duration.toFixed(2)} s`).join(', ') || 'aucune'}`);
+    return;
+  }
   const [a, b] = await Promise.all([load(oldFile, GLTFLoader), load(newFile, GLTFLoader)]);
   const meshes = (g) => { const l = []; g.scene.traverse((o) => o.geometry && l.push(o.geometry)); return l; };
   const ga = meshes(a), gb = meshes(b);

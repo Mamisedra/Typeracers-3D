@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Prépare le T-Rex du jeu à partir du GLB Sketchfab « Animated Tyrannosaurus Rex Dinosaur Running Loop » (LasquetiSpice, CC BY 4.0).
 // Usage : node tools/preparer_trex.js source.glb assets/models/voiture_trex.glb       (nécessite `sips`, présent sur macOS)
+// Étape suivante, à lancer sur la sortie : node tools/compresser_modeles.js assets/models/voiture_trex.glb ; puis node tools/verifier_modeles.js assets/models/voiture_trex.glb
+// dette: le sol est celui de `run` ; `idle` flotte à 7 cm et `roar` à 3 cm | reprise: si le ralenti ou le rugissement paraissent décollés
 // Ce que ça fait, sans dépendance (la mesure finale utilise vendor/three, comme verifier_modeles.js) :
 //  - KHR_materials_pbrSpecularGlossiness (que le GLTFLoader de three 0.170 ne lit plus) -> métal-rugosité : diffuse = couleur de base,
 //    métal = 0, rugosité = 1 - brillance (l'alpha de la texture spéculaire), normal map gardée, occlusion et tangentes jetées ;

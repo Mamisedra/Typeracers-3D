@@ -13,6 +13,7 @@
 <link rel="preload" as="fetch" crossorigin href="assets/models/voiture_rallye.glb">
 <link rel="preload" as="fetch" crossorigin href="assets/models/voiture_moto.glb">
 <link rel="preload" as="fetch" crossorigin href="assets/models/voiture_trottinette.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/voiture_trex.glb">
 <link rel="preload" as="fetch" crossorigin href="assets/models/spectateur_3.glb">
 <link rel="preload" as="fetch" crossorigin href="assets/models/spectateur_0.glb">
 <link rel="preload" as="fetch" crossorigin href="assets/models/spectateur_1.glb">
@@ -326,6 +327,7 @@
       <li>Voitures : « Generic passenger car pack », comrade1280 (Sketchfab)</li>
       <li>Moto : « Honda NR750 1994 », Comrade1280 (Sketchfab)</li>
       <li>Trottinette : « Xiaomi Electric Scooter 4 », mmaarriioo (Sketchfab)</li>
+      <li>T-Rex : « Animated Tyrannosaurus Rex Dinosaur Running Loop », LasquetiSpice (Sketchfab) · <a href="https://sketchfab.com/3d-models/animated-tyrannosaurus-rex-dinosaur-running-loop-38007d947ae74dea83988cb0b08ee053" target="_blank" rel="noopener">sketchfab.com</a></li>
       <li>Arbres : « Pine Tree », evolveduk (Sketchfab)</li>
       <li>Arbres : « Pine_Tree », IGamEFry88 (Sketchfab)</li>
       <li>Arbres : « Birch trees », Igor_K. (Sketchfab)</li>
@@ -1152,7 +1154,7 @@ function warmUp() {
   });
 }
 
-function buildNameLabel(name) {
+function buildNameLabel(name, height = 2.8) {
   const texture = new THREE.CanvasTexture(drawOnCanvas(256, 64, (context) => {
     context.fillStyle = 'rgba(14,18,28,.7)';
     context.fillRect(0, 8, 256, 48);
@@ -1164,7 +1166,7 @@ function buildNameLabel(name) {
   }));
   const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
   label.scale.set(3.6, 0.9, 1);
-  label.position.y = 2.8;
+  label.position.y = height;
   return label;
 }
 
@@ -1286,6 +1288,18 @@ const carStyles = {
     dust: { size: 0.09, rate: 0.35, back: 0.2, spread: 0.15, rise: 0.4, decay: 1.8 },
     rider: 'trottinette',
   },
+  // Créature : un T-Rex animé (squelette de 72 os, tools/preparer_trex.js), le pilote est attaché à l'os `saddle` pour suivre le dos.
+  // `gait` : la course joue à `speed` m/s pour une vitesse de lecture de 1, bornée par [min, max] (au-delà, les pattes glissent : une foulée à 8 par seconde n'est plus lisible) ;
+  // `roar` : l'extrait du rugissement joué pendant une crevaison, de `from` à `to` secondes du clip, à la vitesse `rate` (le clip entier dure 9 s, une crevaison 1 à 5 s).
+  trex: {
+    label: 'T-Rex',
+    creature: { saddle: 'bn_Spine2', tailZ: -2.6, nameY: 3.7, gait: { speed: 6, min: 0.3, max: 3.5 }, runFrom: 1.5, roar: { from: 2, to: 6, rate: 2 }, fade: 0.25 },
+    wheels: [],
+    door: null,
+    lean: -0.3,
+    dust: { size: 0.14, rate: 0.5, back: 0.6, spread: 0.5, rise: 0.5, decay: 1.8 },
+    rider: 'trex',
+  },
 };
 
 function cutOutMaterials(model, alphaTest = 0.5) {
@@ -1322,7 +1336,8 @@ for (const name of [chosenMapData.ground[0], chosenMapData.road, ...(chosenMapDa
   for (const suffix of surfaceSuffixes) loadSurfaceImage(surfaceUrl(name, suffix));
 }
 
-const carTemplates = Object.fromEntries(await Promise.all(Object.keys(carStyles).map(async (key) => [key, (await loadModel(`voiture_${key}`))?.scene])));
+const carGltfs = Object.fromEntries(await Promise.all(Object.keys(carStyles).map(async (key) => [key, await loadModel(`voiture_${key}`)])));
+const carTemplates = Object.fromEntries(Object.entries(carGltfs).map(([key, gltf]) => [key, gltf?.scene]));
 const riderSource = (await loadModel('spectateur_0'))?.scene; // le pilote des deux-roues : un spectateur, posé par poseRider
 const driverSource = (await loadModel('spectateur_3'))?.scene; // le conducteur des voitures : un spectateur en combinaison, assis par poseRider
 const loadTrees = async (names) => (await Promise.all(names.map((name) => loadModel(`arbre_${name}`))))
@@ -1364,6 +1379,8 @@ const riderPoses = {
   voiture: { driver: true, hips: [0, 0.66, -0.06], lean: 0.05, grips: wheelGrips, slope: -Math.tan(steeringWheel.tilt), feet: [[0.13, 0.5, 0.62], [-0.13, 0.5, 0.62]], toe: [0, -0.3, 1], knee: [0.25, 1, 0.3], elbow: [1, -0.3, -0.3], thumb: 0 },
   moto: { hips: [0, 0.91, -0.36], lean: 1.05, grips: [[0.29, 0.83, 0.325, 0.02, [0.389, -0.379, -0.84]], [-0.243, 0.926, 0.436, 0.02, [-0.667, 0.264, -0.697]]], slope: 0.35, feet: [[0.2, 0.49, -0.2], [-0.2, 0.49, -0.2]], toe: [0, -0.12, 0.17], knee: [0.5, 0.15, 1], elbow: [1.5, -0.3, -0.2] },
   // debout sur le plateau (dessus à y = 0,24 derrière, 0,26 devant, l'avant du pied sur le point le plus haut), semelles à plat : la cheville est à 0,079 au-dessus de la semelle
+  // à califourchon à la base du cou du T-Rex (repère de la créature au repos, au ralenti : dos à 1,71 m, cou dessus à 1,71 m en z = 1,05), mains sur les épaules du cou
+  trex: { hips: [0, 1.8, 0.45], lean: 0.75, grips: [[0.2, 1.86, 1.07, 0.1, [1, 0, 0]], [-0.2, 1.86, 1.07, 0.1, [-1, 0, 0]]], slope: 0.1, feet: [[0.42, 1.22, 0.5], [-0.42, 1.22, 0.5]], toe: [0.2, -0.4, 0.8], knee: [1, 0.2, 0.9], elbow: [1, -0.3, -0.2] },
   trottinette: { hips: [0, 1.3, -0.05], lean: 0.02, grips: [[0.205, 1.373, 0.312, 0.02, [1, 0, 0]], [-0.205, 1.373, 0.312, 0.02, [-1, 0, 0]]], slope: 0.2, feet: [[0.04, 0.338, 0.1], [-0.04, 0.32, -0.17]], toe: [0, -0.048, 0.159], knee: [0.3, 0.1, 1], elbow: [1, -0.3, -0.2] },
 };
 
@@ -1513,7 +1530,7 @@ const riderTemplates = Object.fromEntries(Object.entries(riderPoses).map(([key, 
   return [key, source && poseRider(pose.driver ? dressDriver(cloneSkinned(source)) : cloneSkinned(source), pose)];
 }));
 
-function seatPilot(body, style) {
+function seatPilot(body, style, bone) {
   const [x, y, z, scale] = style.seat ?? [0, 0, 0, 1];
   const source = riderTemplates[style.rider ?? 'voiture'];
   if (!source) return;
@@ -1522,7 +1539,13 @@ function seatPilot(body, style) {
   pilot.position.set(x, y, z);
   pilot.scale.setScalar(scale);
   pilot.traverse((node) => node.layers.set(crowdLayer));
-  body.add(pilot);
+  if (bone) {
+    // le siège est donné dans le repère de la créature au repos : on le convertit dans celui de l'os, que le pilote suit ensuite
+    body.updateMatrixWorld(true);
+    pilot.updateMatrix();
+    pilot.matrix.premultiply(body.matrixWorld).premultiply(bone.matrixWorld.clone().invert()).decompose(pilot.position, pilot.quaternion, pilot.scale);
+    bone.add(pilot);
+  } else body.add(pilot);
   return pilot;
 }
 
@@ -1559,6 +1582,38 @@ function attachCarModel(template, color, mesh, body, glass, wheelNames) {
   // seules les roues avant des voitures (wheel_fl, wheel_fr) braquent ; la roue avant d'un deux-roues reste dans l'axe
   const frontPivots = wheels.filter((_, i) => /^wheel_f[lr]$/.test(wheelNames[i])).map((wheel) => wheel.parent);
   return { wheels, frontPivots, radius, bounds, paintMeshes };
+}
+
+// Une créature animée : le squelette est cloné, l'animation de ralenti est posée (repère du siège du pilote), les autres sont prêtes à fondre.
+function attachCreature(template, clips, { saddle }, body) {
+  const model = cloneSkinned(template);
+  model.traverse((node) => { if (node.isMesh) Object.assign(node, { castShadow: true, frustumCulled: false }); }); // la sphère englobante est celle de la pose de liaison
+  body.add(model);
+  const mixer = new THREE.AnimationMixer(model);
+  const actions = Object.fromEntries(clips.map((clip) => [clip.name, mixer.clipAction(clip)]));
+  actions.idle.play();
+  mixer.update(0);
+  body.updateMatrixWorld(true);
+  return { mixer, actions, state: 'idle', roarDone: false, saddle: model.getObjectByName(saddle) };
+}
+
+// Ralenti à l'arrêt, course au rythme de la vitesse, rugissement pendant une crevaison (une fois par crevaison), fondu court entre les trois.
+function animateCreature(view, car, punctured, dt) {
+  const { mixer, actions } = view.creature;
+  const { runFrom, gait, roar, fade } = view.creatureStyle;
+  const c = view.creature;
+  if (!punctured) c.roarDone = false;
+  const want = punctured && !c.roarDone ? 'roar' : car.speed > runFrom ? 'run' : 'idle';
+  if (want !== c.state) {
+    const next = actions[want].reset();
+    if (want === 'roar') Object.assign(next, { time: roar.from, timeScale: roar.rate, clampWhenFinished: true }).setLoop(THREE.LoopOnce, 1);
+    next.fadeIn(fade).play();
+    actions[c.state].fadeOut(fade);
+    c.state = want;
+  }
+  if (c.state === 'roar' && actions.roar.time >= roar.to) c.roarDone = true;
+  actions.run.timeScale = clamp(car.speed / gait.speed, gait.min, gait.max);
+  mixer.update(dt);
 }
 
 const decalRaycaster = new THREE.Raycaster();
@@ -1607,7 +1662,11 @@ function buildCarView(car, index) {
   let tailZ = style.tail?.[1] ?? 0; // les deux-roues n'ont pas de forme de secours, donc pas de `tail`
   let flankX = 0.96;
   let paintMeshes = [];
-  if (template) {
+  let creature = null;
+  if (template && style.creature) {
+    creature = attachCreature(template, carGltfs[styleKey].animations, style.creature, body);
+    tailZ = style.creature.tailZ;
+  } else if (template) {
     const model = attachCarModel(template, car.color, mesh, body, glass, style.wheels ?? ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr']);
     ({ wheels, frontPivots, radius, paintMeshes } = model);
     tailZ = model.bounds.min.z;
@@ -1659,10 +1718,10 @@ function buildCarView(car, index) {
   );
   flame.castShadow = false;
 
-  if (car.name && car.id !== ownId) mesh.add(buildNameLabel(car.name));
-  const pilot = seatPilot(body, style);
+  if (car.name && car.id !== ownId) mesh.add(buildNameLabel(car.name, style.creature?.nameY));
+  const pilot = seatPilot(body, style, creature?.saddle);
   scene.add(mesh);
-  return { car, mesh, body, pilot, wheels, dustZ: style.dust && Math.min(...wheels.map((wheel) => wheel.parent.position.z - (wheel.userData.radius ?? radius))) - style.dust.back, radius, frontPivots, lean: style.lean ?? 0, dustStyle: style.dust, dust: style.dust && bikeDustFor(wanted, style.dust), rearLeftWheel: wheels[2] ?? wheels[1], flame, tailLight, pitch: 0, steer: 0, lastSpeed: car.speed, lastHeading: car.heading };
+  return { car, mesh, body, pilot, creature, creatureStyle: style.creature, wheels, dustZ: style.dust && (creature ? -0.5 : Math.min(...wheels.map((wheel) => wheel.parent.position.z - (wheel.userData.radius ?? radius)))) - style.dust.back, radius, frontPivots, lean: style.lean ?? 0, dustStyle: style.dust, dust: style.dust && bikeDustFor(wanted, style.dust), rearLeftWheel: wheels[2] ?? wheels[1], flame, tailLight, pitch: 0, steer: 0, lastSpeed: car.speed, lastHeading: car.heading };
 }
 
 // Nuages de poussière : un pour les voitures, un par style de deux-roues (leur gabarit est autre, voir `dust` dans carStyles).
@@ -1717,22 +1776,24 @@ function updateCarView(view, time, dt) {
   if (view.pilot) view.pilot.visible = view.mesh.position.distanceTo(camera.position) < pilotVisibleDistance;
   const { car, mesh } = view;
   const punctured = car.penalty > 0;
-  const fishtail = punctured ? Math.sin(time * 20) * 0.12 * Math.min(1, car.speed / 15) : 0;
+  const sagging = punctured && !view.creature; // la crevaison affaisse une voiture ; le T-Rex rugit à la place
+  const fishtail = sagging ? Math.sin(time * 20) * 0.12 * Math.min(1, car.speed / 15) : 0;
   const sinHeading = Math.sin(car.heading);
   const cosHeading = Math.cos(car.heading);
   const ground = (dx, dz) => terrainHeight(car.x + dx, car.z + dz);
   const y = ground(0, 0) + roadLift;
   mesh.position.set(car.x, y, car.z);
   mesh.rotation.set(
-    -Math.atan2(ground(sinHeading * 2, cosHeading * 2) - ground(-sinHeading * 2, -cosHeading * 2), 4) - (punctured ? 0.045 : 0),
+    -Math.atan2(ground(sinHeading * 2, cosHeading * 2) - ground(-sinHeading * 2, -cosHeading * 2), 4) - (sagging ? 0.045 : 0),
     car.heading + fishtail,
-    Math.atan2(ground(cosHeading, -sinHeading) - ground(-cosHeading, sinHeading), 2) - (punctured ? 0.07 : 0),
+    Math.atan2(ground(cosHeading, -sinHeading) - ground(-cosHeading, sinHeading), 2) - (sagging ? 0.07 : 0),
   );
   // deux-roues : à 22 m/s la roue avant tournait de ~73° par image, soit presque le pas des cinq branches de sa jante (72°) : effet « roue de chariot », elle tremblait au lieu de tourner.
   // On plafonne donc le pas visible par image (la roue n'est plus fidèle à la vitesse au-delà, mais elle tourne franchement dans le bon sens).
   const spinLimit = view.lean ? maxWheelStep : Infinity;
   for (const wheel of view.wheels) wheel.rotation.x += clamp((car.speed * dt) / (wheel.userData.radius ?? view.radius), -spinLimit, spinLimit);
-  view.rearLeftWheel.scale.y = punctured ? 0.6 : 1;
+  if (view.rearLeftWheel) view.rearLeftWheel.scale.y = punctured ? 0.6 : 1;
+  if (view.creature) animateCreature(view, car, punctured, dt);
 
   const elapsed = Math.max(dt, 0.001);
   const acceleration = (car.speed - view.lastSpeed) / elapsed;
@@ -1749,13 +1810,13 @@ function updateCarView(view, time, dt) {
   for (const pivot of view.frontPivots) pivot.rotation.y = view.steer;
 
   const turbo = turboLevel(car);
-  view.flame.visible = turbo > 0 && car.speed > 10;
+  view.flame.visible = !view.creature && turbo > 0 && car.speed > 10;
   view.flame.scale.z = turbo * (0.6 + Math.random() * 0.5);
   view.tailLight.emissiveIntensity = punctured ? 4 : 1.2;
 
   const bikeDust = view.dustStyle;
-  const dustRate = (car.speed * 0.5 + (punctured ? 45 : 0)) * activeMap.dust.rate * (bikeDust?.rate ?? 1);
-  if ((car.speed > 5 || punctured) && Math.random() < dustRate * dt) {
+  const dustRate = (car.speed * 0.5 + (sagging ? 45 : 0)) * activeMap.dust.rate * (bikeDust?.rate ?? 1);
+  if ((car.speed > 5 || sagging) && Math.random() < dustRate * dt) {
     if (bikeDust) {
       // deux-roues : au sol, juste derrière le bord arrière du pneu (le nuage ne doit pas recouvrir la roue vue de la caméra de poursuite)
       emitDust(view.dust, car.x + sinHeading * view.dustZ, y, car.z + cosHeading * view.dustZ, bikeDust.spread, 0.1);

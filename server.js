@@ -3,6 +3,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
+const { promisify } = require('node:util');
 const { typeCharacter } = require('./typing');
 
 const port = Number(process.env.PORT) || 7824;
@@ -19,8 +21,9 @@ const regularityWindow = 30;
 const regularityRatio = 0.05;
 const keyBackdateMs = 1000;
 const palette = [0xff3b1f, 0x2f7bff, 0x2fd67b, 0xffd21a, 0xb04dff, 0x19d3da, 0xff5fa2, 0xf2f2f2, 0xff8c1a, 0x8cff1a, 0x1a3cff, 0x8b5a2b];
-const carModels = ['rallye', 'coupe', 'pickup', 'buggy'];
+const carModels = ['rallye', 'coupe', 'pickup', 'buggy', 'moto', 'trottinette', 'trex'];
 const mapNames = ['foret', 'ville', 'desert'];
+const textThemes = ['tous', 'poles'];
 
 const botProfiles = [
   { name: 'Vega', wordsPerMinute: 55, errorRate: 0.008 },
@@ -52,12 +55,14 @@ function pickLanguage() {
   return Object.keys(languageShares).find((language) => (roll -= languageShares[language]) < 0) ?? 'fr';
 }
 
-function drawRaceText() {
-  const language = pickLanguage();
+// Le thème « poles » est une pseudo-langue : paquet dédié, pas de tirage de langue.
+// Sans palier assez fourni, on pioche dans tout le thème (palier -1).
+function drawRaceText(theme = 'tous') {
+  const language = theme === 'poles' && corpus.poles.length ? 'poles' : pickLanguage();
   const tiers = textLengths.map((_, i) => i).filter((i) => textsOfLength(language, i).length >= minimumTextsPerLength);
-  const tier = pickRandom(tiers);
+  const tier = tiers.length || language !== 'poles' ? pickRandom(tiers) : -1;
   const key = `${language}-${tier}`;
-  if (!decks.get(key)?.length) decks.set(key, shuffled(textsOfLength(language, tier)));
+  if (!decks.get(key)?.length) decks.set(key, shuffled(tier < 0 ? corpus[language] : textsOfLength(language, tier)));
   return decks.get(key).pop();
 }
 
@@ -76,6 +81,8 @@ function snapshot(room) {
     botsEnabled: room.botsEnabled,
     map: room.map,
     punctureSeconds: room.punctureSeconds,
+    textTheme: room.textTheme,
+    polesCount: corpus.poles.length,
     racePunctureSeconds: race ? race.punctureSeconds : 0,
     players: [...room.members.values()].map(({ id, name, color, model }) => ({ id, name, color, model })),
     text: race ? race.text : '',
@@ -109,7 +116,7 @@ function createRace(room) {
   const drivers = [...humans, ...bots];
   const laneSpacing = drivers.length > 1 ? Math.min(3, 14 / (drivers.length - 1)) : 0;
   return {
-    text: drawRaceText(),
+    text: drawRaceText(room.textTheme),
     startAt: Date.now() + countdownMs,
     punctureSeconds: room.punctureSeconds,
     cars: drivers.map((driver, i) => ({
@@ -197,7 +204,7 @@ function recordKeys(player, report) {
 
 function findOrCreateRoom(requested, map) {
   if (requested !== 'new' && requested !== 'solo') return rooms.get(requested);
-  const room = { id: crypto.randomBytes(3).toString('hex'), solo: requested === 'solo', members: new Map(), race: null, botsEnabled: true, punctureSeconds: 2, map: mapNames.includes(map) ? map : 'foret' };
+  const room = { id: crypto.randomBytes(3).toString('hex'), solo: requested === 'solo', members: new Map(), race: null, botsEnabled: true, punctureSeconds: 2, textTheme: 'tous', map: mapNames.includes(map) ? map : 'foret' };
   rooms.set(room.id, room);
   return room;
 }
@@ -254,7 +261,29 @@ function readJson(request) {
 }
 
 const staticDirs = { '/assets/': path.join(__dirname, 'assets'), '/vendor/': path.join(__dirname, 'vendor') };
-const assetTypes = { '.jpg': 'image/jpeg', '.png': 'image/png', '.hdr': 'application/octet-stream', '.glb': 'model/gltf-binary', '.js': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2' };
+const assetTypes = { '.jpg': 'image/jpeg', '.png': 'image/png', '.hdr': 'application/octet-stream', '.glb': 'model/gltf-binary', '.js': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2', '.webp': 'image/webp', '.json': 'application/json' };
+// Formats déjà compressés (jpg, png, webp, woff2) absents de cette liste : on ne les recompresse pas.
+const gzipTypes = new Set(['.js', '.json', '.glb', '.hdr']);
+const staticCacheControl = 'no-cache'; // le navigateur garde le fichier mais revalide à chaque chargement (ETag, 304) : une mise à jour du jeu n'est jamais masquée par un cache périmé
+const gzipCache = new Map(); // fichier -> { etag, promise } ; l'etag change quand le fichier change
+
+function serveStatic(request, response, file, type) {
+  const stat = fs.statSync(file);
+  const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+  const headers = { 'Content-Type': type, 'Cache-Control': staticCacheControl, ETag: etag, Vary: 'Accept-Encoding' };
+  if (request.headers['if-none-match'] === etag) return response.writeHead(304, headers).end();
+  if (!gzipTypes.has(path.extname(file)) || !/\bgzip\b/.test(request.headers['accept-encoding'] || '')) {
+    response.writeHead(200, { ...headers, 'Content-Length': stat.size });
+    return request.method === 'HEAD' ? response.end() : fs.createReadStream(file).pipe(response);
+  }
+  let entry = gzipCache.get(file);
+  if (!entry || entry.etag !== etag) {
+    // ponytail: résultat gardé en mémoire sans plafond (une quarantaine de fichiers) ; ajouter une borne si le dossier grossit.
+    entry = { etag, promise: fs.promises.readFile(file).then((data) => promisify(zlib.gzip)(data, { level: 9 })) };
+    gzipCache.set(file, entry);
+  }
+  entry.promise.then((body) => response.writeHead(200, { ...headers, 'Content-Encoding': 'gzip', 'Content-Length': body.length }).end(body), () => response.writeHead(500).end());
+}
 
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, 'http://localhost');
@@ -265,12 +294,11 @@ const server = http.createServer(async (request, response) => {
   } else if (request.method === 'GET' && url.pathname === '/typing.js') {
     response.writeHead(200, { 'Content-Type': assetTypes['.js'] });
     fs.createReadStream(path.join(__dirname, 'typing.js')).pipe(response);
-  } else if (request.method === 'GET' && staticPrefix) {
+  } else if ((request.method === 'GET' || request.method === 'HEAD') && staticPrefix) {
     const file = path.resolve(staticDirs[staticPrefix], url.pathname.slice(staticPrefix.length));
     const type = assetTypes[path.extname(file)];
     if (!file.startsWith(staticDirs[staticPrefix] + path.sep) || !type || !fs.existsSync(file)) return response.writeHead(404).end();
-    response.writeHead(200, { 'Content-Type': type });
-    fs.createReadStream(file).pipe(response);
+    serveStatic(request, response, file, type);
   } else if (request.method === 'GET' && url.pathname === '/events') {
     openEventStream(request, response, url);
   } else if (request.method === 'GET' && url.pathname === '/rooms') {
@@ -283,13 +311,14 @@ const server = http.createServer(async (request, response) => {
     if (allowed) startRace(player.room);
     response.writeHead(allowed ? 204 : 409).end();
   } else if (request.method === 'POST' && url.pathname === '/settings') {
-    const { token, botsEnabled, punctureSeconds, map } = await readJson(request);
+    const { token, botsEnabled, punctureSeconds, map, textTheme } = await readJson(request);
     const player = players.get(token);
     const allowed = Boolean(player) && player.id === hostId(player.room);
     if (allowed) {
       if (typeof botsEnabled === 'boolean') player.room.botsEnabled = botsEnabled;
       if (punctureChoices.includes(punctureSeconds)) player.room.punctureSeconds = punctureSeconds;
       if (mapNames.includes(map)) player.room.map = map;
+      if (textThemes.includes(textTheme) && (textTheme === 'tous' || corpus.poles.length)) player.room.textTheme = textTheme;
       broadcast(player.room);
     }
     response.writeHead(allowed ? 204 : 409).end();
@@ -311,4 +340,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { server, drawRaceText, looksInhuman, replayKey };
+module.exports = { server, corpus, drawRaceText, looksInhuman, replayKey };

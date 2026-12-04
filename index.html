@@ -5,6 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rallye Nova</title>
 <link rel="icon" href="data:,">
+<link rel="modulepreload" href="/vendor/three/build/three.module.js">
+<link rel="preload" as="fetch" crossorigin href="assets/hdri/sky_1k.hdr">
+<link rel="preload" as="fetch" crossorigin href="assets/models/voiture_buggy.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/voiture_coupe.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/voiture_pickup.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/voiture_rallye.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/voiture_moto.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/voiture_trottinette.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/voiture_trex.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/spectateur_3.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/spectateur_0.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/spectateur_1.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/spectateur_2.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/spectateur_3.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/spectateur_4.glb">
+<link rel="preload" as="fetch" crossorigin href="assets/models/spectateur_5.glb">
 <style>
   @font-face { font-family: "Barlow Condensed"; font-weight: 500; src: url(/vendor/fonts/barlow-condensed-latin-500-normal.woff2) format("woff2"); }
   @font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url(/vendor/fonts/barlow-condensed-latin-600-normal.woff2) format("woff2"); }
@@ -125,10 +141,10 @@
   #customizeTabs button[aria-selected="true"] { color: #fff; border-bottom-color: var(--accent); }
   #customizePanels { padding-top: 12px; min-height: 108px; }
   #skinChoices, #mapPicker { display: contents; }
-  :is(#modelChoices, #colorChoices, #mapChoices, #hostMaps, #difficulty) button { border: 1px solid var(--line); background: rgba(255, 255, 255, .08); font-size: 20px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; transition: transform .15s, box-shadow .15s, background .15s; }
-  :is(#modelChoices, #colorChoices, #mapChoices, #hostMaps, #difficulty) button:hover:not(:disabled) { background-color: rgba(255, 255, 255, .18); }
-  :is(#modelChoices, #colorChoices, #mapChoices, #hostMaps, #difficulty) button.selected { transform: scale(1.03); box-shadow: 0 0 0 2px var(--accent), 0 0 16px rgba(255, 122, 26, .5); }
-  :is(#modelChoices, #mapChoices, #hostMaps, #difficulty) button.selected { background-color: rgba(255, 122, 26, .2); }
+  :is(#modelChoices, #colorChoices, #mapChoices, #hostMaps, #difficulty, #textTheme) button { border: 1px solid var(--line); background: rgba(255, 255, 255, .08); font-size: 20px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; transition: transform .15s, box-shadow .15s, background .15s; }
+  :is(#modelChoices, #colorChoices, #mapChoices, #hostMaps, #difficulty, #textTheme) button:hover:not(:disabled) { background-color: rgba(255, 255, 255, .18); }
+  :is(#modelChoices, #colorChoices, #mapChoices, #hostMaps, #difficulty, #textTheme) button.selected { transform: scale(1.03); box-shadow: 0 0 0 2px var(--accent), 0 0 16px rgba(255, 122, 26, .5); }
+  :is(#modelChoices, #mapChoices, #hostMaps, #difficulty, #textTheme) button.selected { background-color: rgba(255, 122, 26, .2); }
   #modelChoices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #modelChoices button { padding: 12px 14px; border-radius: var(--radius); text-align: left; }
   #colorChoices { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px 8px; }
@@ -166,11 +182,11 @@
   body:has(#menu:not([hidden]), #lobby:not([hidden])) #muteButton { left: auto; right: var(--edge); margin-left: 0; }
   .hint { font-size: 16px; color: var(--muted); }
   #lobby { flex-direction: row; align-items: stretch; justify-content: flex-start; gap: 0; padding: 0; background: none; text-align: left; }
-  #lobbyPanel { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); grid-template-rows: auto repeat(3, auto) 1fr; gap: 12px 28px; width: min(920px, 72vw); }
+  #lobbyPanel { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); grid-template-rows: auto repeat(4, auto) 1fr; gap: 12px 28px; width: min(920px, 72vw); }
   #lobbyHead { grid-column: 1 / -1; }
   #lobby h1 { font-size: clamp(36px, 6vh, 56px); }
   #lobbyBody { display: contents; }
-  #lobbyRoster { grid-column: 1; grid-row: 2 / span 3; }
+  #lobbyRoster { grid-column: 1; grid-row: 2 / span 4; }
   #rosterTitle b { margin-left: 10px; color: var(--accent); }
   #lobbyPlayers { list-style: none; padding: 0; margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #lobbyPlayers li { display: flex; align-items: center; gap: 8px; height: clamp(46px, 7.4vh, 58px); padding: 0 8px 0 0; overflow: hidden; border: 1px solid var(--line); border-left: 4px solid var(--swatch); border-radius: var(--radius); background: rgba(255, 255, 255, .07); font-size: 22px; font-weight: 700; white-space: nowrap; }
@@ -184,16 +200,17 @@
   #lobbyPlayers .badges { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
   #lobbyPlayers em { padding: 0 7px; border-radius: 3px; background: var(--accent); color: #111; font-size: 14px; font-style: normal; font-weight: 700; letter-spacing: .1em; }
   #lobbyPlayers em.you { background: rgba(255, 255, 255, .88); }
-  #botsToggle, #hostMaps, #difficulty, #shareBox { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(255, 255, 255, .05); }
+  #botsToggle, #hostMaps, #difficulty, #textTheme, #shareBox { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(255, 255, 255, .05); }
   #botsToggle { grid-column: 2; grid-row: 2; }
   #hostMaps { grid-column: 2; grid-row: 3; gap: 8px; }
   #difficulty { grid-column: 2; grid-row: 4; display: grid; grid-template-columns: repeat(4, 1fr); }
-  #hostMaps .label, #difficulty .label { grid-column: 1 / -1; margin-bottom: 6px; }
-  #difficulty button { position: relative; padding: 8px 0; text-align: center; border-radius: 0; }
-  #difficulty button + button { border-left: 0; }
-  #difficulty button:nth-of-type(1) { border-radius: var(--radius) 0 0 var(--radius); }
-  #difficulty button:nth-of-type(4) { border-radius: 0 var(--radius) var(--radius) 0; }
-  #difficulty button.selected { z-index: 1; }
+  #textTheme { grid-column: 2; grid-row: 5; display: grid; grid-template-columns: repeat(2, 1fr); }
+  #hostMaps .label, #difficulty .label, #textTheme .label { grid-column: 1 / -1; margin-bottom: 6px; }
+  :is(#difficulty, #textTheme) button { position: relative; padding: 8px 0; text-align: center; border-radius: 0; }
+  :is(#difficulty, #textTheme) button + button { border-left: 0; }
+  :is(#difficulty, #textTheme) button:first-of-type { border-radius: var(--radius) 0 0 var(--radius); }
+  :is(#difficulty, #textTheme) button:last-of-type { border-radius: 0 var(--radius) var(--radius) 0; }
+  :is(#difficulty, #textTheme) button.selected { z-index: 1; }
   #hostControls.readonly .label::after { content: " · lecture seule"; }
   #hostControls button:disabled { cursor: default; }
   #hostControls button:disabled:not(.selected) { opacity: .5; }
@@ -204,7 +221,7 @@
   #botsToggle input:checked { background: var(--accent); }
   #botsToggle input:checked::after { left: 27px; }
   #botsToggle input:disabled { opacity: .6; }
-  #lobbyFoot { grid-column: 1; grid-row: 5; align-self: end; display: flex; align-items: stretch; gap: 12px; }
+  #lobbyFoot { grid-column: 1; grid-row: 6; align-self: end; display: flex; align-items: stretch; gap: 12px; }
   #shareBox { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; }
   #shareBox .label { grid-column: 1 / -1; }
   #shareLink { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; }
@@ -215,19 +232,25 @@
   #leaveButton:hover { color: #fff; }
   #leaveButton kbd { margin-left: 8px; font-size: 14px; }
   #startZone { display: flex; flex-direction: column; gap: 8px; }
-  #lobbyPanel > #hostControls > #startZone { grid-column: 2; grid-row: 5; align-self: end; }
+  #lobbyPanel > #hostControls > #startZone { grid-column: 2; grid-row: 6; align-self: end; }
   #startButton { padding: 12px 16px; border: 0; background: var(--accent); color: #111; font-size: 28px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; text-align: center; cursor: pointer; transition: transform .15s, background .15s; }
   #startButton:hover { background: #ff9648; transform: scale(1.03); }
   #startZone .cta { font-size: 18px; text-align: center; color: #fff; }
   #lobbyPanel > #hostControls { display: contents; }
   #hostControls.floating { position: fixed; bottom: 4%; left: 0; right: 0; z-index: 1; display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 10px; padding: 0 16px; }
   #hostControls.floating #startZone { justify-content: center; }
-  #hostControls.floating :is(#botsToggle, #hostMaps, #difficulty) { background: var(--glass); backdrop-filter: blur(10px); }
-  #hostControls.floating :is(#hostMaps, #difficulty) { grid-template-columns: none; grid-auto-flow: column; align-items: center; }
+  #hostControls.floating :is(#botsToggle, #hostMaps, #difficulty, #textTheme) { background: var(--glass); backdrop-filter: blur(10px); }
+  #hostControls.floating :is(#hostMaps, #difficulty, #textTheme) { grid-template-columns: none; grid-auto-flow: column; align-items: center; }
   #hostControls.floating .label, #hostControls.floating .mapCard::before { display: none; }
+  /* flottant : le sélecteur de crevaison garde son libellé (« 1 s » seul ne dit rien) et des boutons séparés, sinon les quatre choix s'écrasent dans 134 px */
+  #hostControls.floating :is(#difficulty, #textTheme) { grid-auto-flow: row; gap: 4px 6px; }
+  #hostControls.floating #difficulty { grid-template-columns: repeat(4, minmax(46px, auto)); }
+  #hostControls.floating #textTheme { grid-template-columns: repeat(2, minmax(46px, auto)); }
+  #hostControls.floating :is(#difficulty, #textTheme) .label { display: block; margin-bottom: 0; }
+  #hostControls.floating :is(#difficulty, #textTheme) button { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); font-size: 16px; letter-spacing: .04em; }
   @media (max-width: 900px) {
     #lobbyPanel { grid-template-columns: 1fr; }
-    #lobbyRoster, #botsToggle, #hostMaps, #difficulty, #lobbyFoot, #lobbyPanel > #hostControls > #startZone { grid-column: 1; grid-row: auto; }
+    #lobbyRoster, #botsToggle, #hostMaps, #difficulty, #textTheme, #lobbyFoot, #lobbyPanel > #hostControls > #startZone { grid-column: 1; grid-row: auto; }
   }
   #connection { position: fixed; top: 0; left: 0; right: 0; padding: 6px; text-align: center; background: var(--danger); font-weight: 700; z-index: 2; }
   #connection:empty { display: none; }
@@ -302,6 +325,9 @@
     <h3>CC BY 4.0</h3>
     <ul>
       <li>Voitures : « Generic passenger car pack », comrade1280 (Sketchfab)</li>
+      <li>Moto : « Honda NR750 1994 », Comrade1280 (Sketchfab)</li>
+      <li>Trottinette : « Xiaomi Electric Scooter 4 », mmaarriioo (Sketchfab)</li>
+      <li>T-Rex : « Animated Tyrannosaurus Rex Dinosaur Running Loop », LasquetiSpice (Sketchfab) · <a href="https://sketchfab.com/3d-models/animated-tyrannosaurus-rex-dinosaur-running-loop-38007d947ae74dea83988cb0b08ee053" target="_blank" rel="noopener">sketchfab.com</a></li>
       <li>Arbres : « Pine Tree », evolveduk (Sketchfab)</li>
       <li>Arbres : « Pine_Tree », IGamEFry88 (Sketchfab)</li>
       <li>Arbres : « Birch trees », Igor_K. (Sketchfab)</li>
@@ -357,6 +383,10 @@
     <button data-seconds="2">2 s</button>
     <button data-seconds="3">3 s</button>
     <button data-seconds="5">5 s</button>
+  </div>
+  <div id="textTheme"><div class="label">Textes</div>
+    <button data-theme="tous">Tous</button>
+    <button data-theme="poles">Pôles</button>
   </div>
   <div id="startZone">
     <button id="startButton" type="button">Lancer la course</button>
@@ -484,6 +514,7 @@ new RGBELoader().load('assets/hdri/sky_1k.hdr', (sky) => {
   sky.mapping = THREE.EquirectangularReflectionMapping;
   scene.background = sky;
   scene.environment = sky;
+  if (activeMap) warmUp(); // les shaders compilés sans environnement seraient à refaire
 });
 const gltfLoader = new GLTFLoader();
 const spectators = [];
@@ -511,9 +542,32 @@ function drawOnCanvas(width, height, draw) {
 
 const textureLoader = new THREE.TextureLoader();
 
+const surfaceSuffixes = ['diff', 'nor', 'rough'];
+const surfaceUrl = (name, suffix) => `assets/textures/${name}_${suffix}_1k.jpg`;
+const surfaceImages = new Map(); // url -> promesse de l'image décodée, partagée entre les cartes
+
+function loadSurfaceImage(url) {
+  if (!surfaceImages.has(url)) {
+    surfaceImages.set(url, textureLoader.loadAsync(url).then((loaded) => loaded.image).catch((error) => {
+      surfaceImages.delete(url);
+      console.error(error);
+    }));
+  }
+  return surfaceImages.get(url);
+}
+
 function loadSurface(name, repeatX, repeatY) {
   const load = (suffix, colorSpace) => {
-    const texture = textureLoader.load(`assets/textures/${name}_${suffix}_1k.jpg`);
+    const texture = new THREE.Texture();
+    let alive = true;
+    texture.addEventListener('dispose', () => { alive = false; });
+    // texture vide tout de suite, image et envoi au GPU dès qu'elle est lue (comme TextureLoader, sans relire le fichier)
+    loadSurfaceImage(surfaceUrl(name, suffix)).then((image) => {
+      if (!image || !alive) return;
+      texture.image = image;
+      texture.needsUpdate = true;
+      renderer.initTexture(texture);
+    });
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.repeat.set(repeatX, repeatY);
     texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -535,21 +589,30 @@ function buildTerrain({ ground: [surface, tile, color = 0xffffff] }) {
   decor.add(terrain);
 }
 
+// Le ruban est découpé en travers tous les 2 m au plus : une seule bande d'un bord à l'autre (16 m) passe en ligne droite par-dessus un terrain
+// courbe et affleure jusqu'à 11 cm au-dessus de terrainHeight au milieu, ce qui enfonçait les roues des deux-roues.
 function ribbon(near, far, lift, tile, keep = () => true) {
   const sampleLength = track.length / sampleCount;
+  const across = Math.ceil((far - near) / 2);
   const positions = [];
   const uvs = [];
   const indices = [];
   for (let i = 0; i <= sampleCount; i++) {
     const point = track.points[wrapIndex(i)];
     const tangent = track.tangents[wrapIndex(i)];
-    for (const offset of [near, far]) {
+    for (let k = 0; k <= across; k++) {
+      const offset = near + ((far - near) * k) / across;
       const x = point.x - tangent.z * offset;
       const z = point.z + tangent.x * offset;
       positions.push(x, terrainHeight(x, z) + lift, z);
       uvs.push((offset - near) / tile, (i * sampleLength) / tile);
     }
-    if (i < sampleCount && keep(i)) indices.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+    if (i < sampleCount && keep(i)) {
+      for (let k = 0; k < across; k++) {
+        const a = (across + 1) * i + k, b = a + across + 1;
+        indices.push(a, a + 1, b, a + 1, b + 1, b);
+      }
+    }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -781,7 +844,7 @@ function buildTrackside() {
   const group = decor;
   group.add(markers, bodies, heads);
 
-  Promise.all(Array.from({ length: 6 }, (_, i) => loadModel(`spectateur_${i}`))).then((gltfs) => {
+  Promise.all(spectatorNames.map(loadModel)).then((gltfs) => {
     const models = gltfs.filter(Boolean);
     if (group !== decor || !models.length) return;
     for (const { scene: model } of models) cutOutMaterials(model);
@@ -798,7 +861,10 @@ function buildTrackside() {
       const casters = [];
       spectator.traverse((node) => {
         node.layers.set(crowdLayer);
-        if (node.isMesh) casters.push(node);
+        if (node.isMesh) {
+          casters.push(node);
+          node.userData.shared = true;
+        }
       });
       const mixer = new THREE.AnimationMixer(spectator);
       const action = mixer.clipAction(animations[Math.floor(Math.random() * animations.length)]);
@@ -808,6 +874,7 @@ function buildTrackside() {
       group.add(spectator);
     }
     group.remove(bodies, heads);
+    warmUp();
   });
 }
 
@@ -1036,13 +1103,14 @@ let decor = null;
 function disposeDecor(root) {
   root.traverse((node) => {
     if (!node.isMesh) return;
+    if (node.isSkinnedMesh) node.skeleton.dispose();
+    if (node.userData.shared) return; // géométrie, matériaux et textures du modèle en cache : gardés sur le GPU
     node.geometry.dispose();
     for (const material of [node.material].flat()) {
       for (const texture of [material.map, material.normalMap, material.roughnessMap]) texture?.dispose();
       material.dispose();
     }
     if (node.isInstancedMesh) node.dispose();
-    if (node.isSkinnedMesh) node.skeleton.dispose();
   });
 }
 
@@ -1063,8 +1131,7 @@ function applyMap(name) {
   renderer.toneMappingExposure = map.exposure;
   sun.color.set(map.sunColor);
   sun.intensity = map.sunIntensity;
-  dust.material.color.set(map.dust.color);
-  Object.assign(dust.material, { size: map.dust.size, opacity: map.dust.opacity });
+  for (const cloud of dustClouds) applyMapDust(cloud, map);
   decor = new THREE.Group();
   scene.add(decor);
   buildTerrain(map);
@@ -1072,9 +1139,22 @@ function applyMap(name) {
   buildStartArch();
   buildTrackside();
   map.scenery();
+  warmUp();
 }
 
-function buildNameLabel(name) {
+// Compile les shaders et envoie les textures au GPU maintenant, pas à la première image où l'on s'en sert.
+// Appelé après la construction du décor, puis une fois les spectateurs posés (leurs modèles arrivent en asynchrone).
+function warmUp() {
+  renderer.compileAsync(scene, camera).catch(() => {});
+  scene.traverse((node) => {
+    if (!node.isMesh) return;
+    for (const material of [node.material].flat()) {
+      for (const texture of [material.map, material.normalMap, material.roughnessMap]) if (texture?.image) renderer.initTexture(texture);
+    }
+  });
+}
+
+function buildNameLabel(name, height = 2.8) {
   const texture = new THREE.CanvasTexture(drawOnCanvas(256, 64, (context) => {
     context.fillStyle = 'rgba(14,18,28,.7)';
     context.fillRect(0, 8, 256, 48);
@@ -1086,7 +1166,7 @@ function buildNameLabel(name) {
   }));
   const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
   label.scale.set(3.6, 0.9, 1);
-  label.position.y = 2.8;
+  label.position.y = height;
   return label;
 }
 
@@ -1154,7 +1234,7 @@ const carStyles = {
     cabin: [[0.9, 1.06], [0.55, 1.6], [-0.4, 1.6], [-0.5, 1.06]],
     nose: [0.9, 2.12],
     tail: [0.9, -2.17],
-    seat: [0.45, 0.08, 0.18, 1],
+    seat: [0.45, 0.08, 0.30, 1],
     door: [0.95, 0.57],
     boxes: [
       [[1.4, 0.06, 0.85], [0, 1.68, 0.07], 'paint'],
@@ -1172,7 +1252,7 @@ const carStyles = {
     body: [[-1.9, 0.38], [2, 0.38], [2.1, 0.55], [1.6, 0.78], [0.6, 0.85], [-1.2, 0.9], [-1.9, 1.05]],
     nose: [0.5, 2.14],
     tail: [0.75, -1.97],
-    seat: [0.45, 0.18, -0.62, 1],
+    seat: [0.45, 0.18, -0.33, 1],
     door: [0.95, -0.12],
     boxes: [
       [[1.2, 0.3, 1], [0, 0.95, -0.3], 'dark'],
@@ -1187,6 +1267,39 @@ const carStyles = {
       [[0.07, 0.75, 0.2], [0.6, 1.38, -1.8], 'dark'],
     ],
   },
+  // Deux-roues : pas de forme de secours (sans leur .glb on retombe sur la rallye), pilote posé à la main (riderPoses),
+  // `lean` = inclinaison du véhicule entier dans les virages (rad par unité de braquage, braquage <= 0,45), `flame` = [x, y] de la flamme du turbo, `dust` = réglages de la poussière (absent : nuage des voitures).
+  moto: {
+    label: 'Moto',
+    wheels: ['wheel_f', 'wheel_r'],
+    door: [0.62, 0.25], // le véhicule est relevé de 7 cm (tools/preparer_vehicules.js)
+    decal: 0.3,
+    lean: -0.9,
+    flame: [0.1, 0.5],
+    dust: { size: 0.12, rate: 0.4, back: 0.2, spread: 0.2, rise: 0.5, decay: 1.8 }, // poussière : taille relative à la carte, débit relatif, distance derrière le bord arrière du pneu (m), dispersion (m), montée (m/s), dissipation (1/s)
+    rider: 'moto',
+  },
+  trottinette: {
+    label: 'Trottinette',
+    wheels: ['wheel_f', 'wheel_r'],
+    door: null,
+    lean: -0.25,
+    flame: [0, 0.22],
+    dust: { size: 0.09, rate: 0.35, back: 0.2, spread: 0.15, rise: 0.4, decay: 1.8 },
+    rider: 'trottinette',
+  },
+  // Créature : un T-Rex animé (squelette de 72 os, tools/preparer_trex.js), sans cavalier (`rider: null`).
+  // `gait` : la course joue à `speed` m/s pour une vitesse de lecture de 1, bornée par [min, max] (au-delà, les pattes glissent : une foulée à 8 par seconde n'est plus lisible) ;
+  // `roar` : l'extrait du rugissement joué pendant une crevaison, de `from` à `to` secondes du clip, à la vitesse `rate` (le clip entier dure 9 s, une crevaison 1 à 5 s).
+  trex: {
+    label: 'T-Rex',
+    creature: { saddle: 'bn_Spine2', tailZ: -2.6, nameY: 3.7, gait: { speed: 6, min: 0.3, max: 3.5 }, runFrom: 1.5, roar: { from: 2, to: 6, rate: 2 }, fade: 0.25 },
+    wheels: [],
+    door: null,
+    lean: -0.3,
+    dust: { size: 0.14, rate: 0.5, back: 0.6, spread: 0.5, rise: 0.5, decay: 1.8 },
+    rider: null,
+  },
 };
 
 function cutOutMaterials(model, alphaTest = 0.5) {
@@ -1196,18 +1309,46 @@ function cutOutMaterials(model, alphaTest = 0.5) {
   return model;
 }
 
-const loadModel = (name) => gltfLoader.loadAsync(`assets/models/${name}.glb`).catch(() => null);
-const carTemplates = Object.fromEntries(await Promise.all(Object.keys(carStyles).map(async (key) => [key, (await loadModel(`voiture_${key}`))?.scene])));
-const pilotModel = (await loadModel('pilote'))?.scene;
+let chosenMap = 'foret';
+try { chosenMap = localStorage.getItem('map') || chosenMap; } catch {}
+if (!maps[chosenMap]) chosenMap = 'foret';
+const chosenMapData = maps[chosenMap];
+
+const modelCache = new Map(); // nom -> promesse du glTF ; les clones se font à part (cloneSkinned, clone)
+function loadModel(name) {
+  if (!modelCache.has(name)) {
+    modelCache.set(name, gltfLoader.loadAsync(`assets/models/${name}.glb`).catch(() => {
+      modelCache.delete(name); // un échec n'est pas gardé : le prochain appel réessaie
+      return null;
+    }));
+  }
+  return modelCache.get(name);
+}
+
+const treeNames = ['pin', 'epicea', 'bouleau1', 'bouleau2', 'bouleau4'];
+const farTreeNames = ['pin_loin', 'epicea_loin', 'bouleau2_loin'];
+const cactusNames = ['cactus_0', 'cactus_1'];
+const spectatorNames = Array.from({ length: 6 }, (_, i) => `spectateur_${i}`);
+
+// Tout part en parallèle dès maintenant : les await qui suivent ne font plus que récupérer des promesses déjà lancées.
+[...Object.keys(carStyles).map((key) => `voiture_${key}`), ...spectatorNames, ...treeNames.map((n) => `arbre_${n}`), ...farTreeNames.map((n) => `arbre_${n}`), ...cactusNames].forEach(loadModel);
+for (const name of [chosenMapData.ground[0], chosenMapData.road, ...(chosenMapData.sidewalk ? ['concrete_pavement', 'brick_wall_001', 'concrete_tile_facade'] : [])]) {
+  for (const suffix of surfaceSuffixes) loadSurfaceImage(surfaceUrl(name, suffix));
+}
+
+const carGltfs = Object.fromEntries(await Promise.all(Object.keys(carStyles).map(async (key) => [key, await loadModel(`voiture_${key}`)])));
+const carTemplates = Object.fromEntries(Object.entries(carGltfs).map(([key, gltf]) => [key, gltf?.scene]));
+const riderSource = (await loadModel('spectateur_0'))?.scene; // le pilote des deux-roues : un spectateur, posé par poseRider
+const driverSource = (await loadModel('spectateur_3'))?.scene; // le conducteur des voitures : un spectateur en combinaison, assis par poseRider
 const loadTrees = async (names) => (await Promise.all(names.map((name) => loadModel(`arbre_${name}`))))
   .filter(Boolean)
   .map(({ scene }) => {
     cutOutMaterials(scene, 0.2).traverse((node) => { if (node.isMesh) node.material.side = THREE.DoubleSide; });
     return scene;
   });
-const treeTemplates = await loadTrees(['pin', 'epicea', 'bouleau1', 'bouleau2', 'bouleau4']);
-const farTreeTemplates = await loadTrees(['pin_loin', 'epicea_loin', 'bouleau2_loin']);
-const cactusTemplates = (await Promise.all(['cactus_0', 'cactus_1'].map(loadModel))).filter(Boolean).map(({ scene }) => {
+const treeTemplates = await loadTrees(treeNames);
+const farTreeTemplates = await loadTrees(farTreeNames);
+const cactusTemplates = (await Promise.all(cactusNames.map(loadModel))).filter(Boolean).map(({ scene }) => {
   scene.traverse((node) => {
     if (!node.isMesh) return;
     const spines = node.material.name.startsWith('Cactus_spines_01');
@@ -1215,20 +1356,199 @@ const cactusTemplates = (await Promise.all(['cactus_0', 'cactus_1'].map(loadMode
   });
   return scene;
 });
-if (pilotModel) cutOutMaterials(pilotModel);
+if (riderSource) cutOutMaterials(riderSource);
+if (driverSource) cutOutMaterials(driverSource);
 const paintByColor = new Map();
 
-function seatPilot(body, [x, y, z, scale]) {
-  if (!pilotModel) return;
-  const pilot = pilotModel.clone();
+// Pose d'un pilote debout ou assis sur un deux-roues, sans animation : on fixe les rotations des os une fois.
+// Tout est donné en points du repère du véhicule (x = gauche, y = haut, z = avant), pour le côté gauche ; le droit est le miroir
+// (sauf `feet`, une paire gauche/droite). `lean` : inclinaison du buste vers l'avant (rad), `knee`/`elbow` : où plie le genou/le coude,
+// `toe` : direction du pied (cheville vers orteils), `grips` : pour la main gauche puis la droite, la poignée tenue : [x, y, z, rayon, axe vers
+// l'extérieur] (l'axe n'est pas toujours le long de x : les poignées de la moto sont inclinées), `slope` : pente descendante de la main
+// (la main passe par-dessus, doigts vers l'avant puis refermés autour).
+// volant des voitures : tore centré en `center` (repère du conducteur), dans un plan incliné de `tilt` sur la verticale ; les mains
+// tiennent la jante à `handAngle` du haut (10 h et 2 h), la paume sur l'extérieur de la jante et les doigts qui passent par-devant.
+const steeringWheel = { center: [0, 1.07, 0.49], radius: 0.19, tube: 0.018, tilt: 0.436, handAngle: Math.PI / 3 };
+const wheelGrips = [1, -1].map((side) => {
+  const { center: [cx, cy, cz], radius, tube, tilt, handAngle: a } = steeringWheel;
+  const point = [side * radius * Math.sin(a), cy + radius * Math.cos(a) * Math.cos(tilt), cz - radius * Math.cos(a) * Math.sin(tilt)];
+  return [...point, tube, [side * Math.cos(a), -Math.sin(a) * Math.cos(tilt), Math.sin(a) * Math.sin(tilt)]];
+});
+const riderPoses = {
+  // assis dans une voiture : le bassin sur le siège, les cuisses vers l'avant, les pieds sur les pédales (repère du conducteur : `seat` le place dans la voiture)
+  voiture: { driver: true, hips: [0, 0.66, -0.06], lean: 0.05, grips: wheelGrips, slope: -Math.tan(steeringWheel.tilt), feet: [[0.13, 0.5, 0.62], [-0.13, 0.5, 0.62]], toe: [0, -0.3, 1], knee: [0.25, 1, 0.3], elbow: [1, -0.3, -0.3], thumb: 0 },
+  moto: { hips: [0, 0.91, -0.36], lean: 1.05, grips: [[0.29, 0.83, 0.325, 0.02, [0.389, -0.379, -0.84]], [-0.243, 0.926, 0.436, 0.02, [-0.667, 0.264, -0.697]]], slope: 0.35, feet: [[0.2, 0.49, -0.2], [-0.2, 0.49, -0.2]], toe: [0, -0.12, 0.17], knee: [0.5, 0.15, 1], elbow: [1.5, -0.3, -0.2] },
+  // debout sur le plateau (dessus à y = 0,24 derrière, 0,26 devant, l'avant du pied sur le point le plus haut), semelles à plat : la cheville est à 0,079 au-dessus de la semelle
+  // à califourchon à la base du cou du T-Rex (repère de la créature au repos, au ralenti : dos à 1,71 m, cou dessus à 1,71 m en z = 1,05), mains sur les épaules du cou
+  trottinette: { hips: [0, 1.3, -0.05], lean: 0.02, grips: [[0.205, 1.373, 0.312, 0.02, [1, 0, 0]], [-0.205, 1.373, 0.312, 0.02, [-1, 0, 0]]], slope: 0.2, feet: [[0.04, 0.338, 0.1], [-0.04, 0.32, -0.17]], toe: [0, -0.048, 0.159], knee: [0.3, 0.1, 1], elbow: [1, -0.3, -0.2] },
+};
+
+// casque blanc à visière noire fixé à l'os de la tête, et volant : posés sur le conducteur au repos, avant la pose (geometries et matériaux partagés)
+const helmetMaterial = new THREE.MeshStandardMaterial({ color: 0xe6e6e6, roughness: 0.15, metalness: 0 });
+const visorMaterial = new THREE.MeshStandardMaterial({ color: 0x050508, roughness: 0.05, metalness: 0.9 });
+const wheelMaterial = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.9, metalness: 0 });
+const wheelGeometry = new THREE.TorusGeometry(steeringWheel.radius, steeringWheel.tube, 12, 48);
+const helmetFit = 0.64; // rayon du casque en longueur d'os de la tête : assez large pour englober les cheveux
+function dressDriver(rider) {
+  rider.updateMatrixWorld(true);
+  const head = rider.getObjectByName('mixamorigHead');
+  const size = 0.2; // longueur de l'os de la tête : le glb n'a pas d'os de bout de tête
+  const start = head.getWorldPosition(new THREE.Vector3());
+  const end = start.clone().add(new THREE.Vector3(0, size, 0));
+  // le casque est orienté comme le monde au repos, quelle que soit l'orientation de l'os de la tête
+  const gear = new THREE.Group();
+  head.add(gear);
+  gear.quaternion.copy(head.getWorldQuaternion(new THREE.Quaternion()).invert());
+  gear.position.copy(head.worldToLocal(start.clone().add(end).multiplyScalar(0.5)));
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(size * helmetFit, 24, 16), helmetMaterial);
+  const visor = new THREE.Mesh(new THREE.SphereGeometry(size * 0.5, 24, 12), visorMaterial);
+  visor.scale.set(0.85, 0.42, 0.3);
+  visor.position.set(0, 0, size * 0.5 * helmetFit / 0.58);
+  gear.add(shell, visor);
+  const wheel = new THREE.Mesh(wheelGeometry, wheelMaterial);
+  wheel.position.set(...steeringWheel.center);
+  wheel.rotation.x = -steeringWheel.tilt;
+  rider.add(wheel);
+  return rider;
+}
+const gripFlesh = 0.014; // épaisseur de chair entre l'os du doigt et la poignée
+const thumbFlesh = 0.01;
+const thumbUnderRadians = -0.25; // où le pouce se pose sous la poignée : 0 = pile dessous, positif = vers l'avant
+const thumbTipRadians = 0.6;
+const thumbPoleAcross = 0.3;
+
+function poseRider(rider, { hips: hipsAt, lean, grips, slope, feet, toe, knee, elbow, thumb: thumbUnder = thumbUnderRadians }) {
+  const bone = (name) => rider.getObjectByName(`mixamorig${name}`); // GLTFLoader retire le « : » des noms Mixamo
+  const at = (node) => node.getWorldPosition(new THREE.Vector3());
+  const vec = ([x, y, z]) => new THREE.Vector3(x, y, z);
+  const mirror = (side, [x, y, z]) => vec([side * x, y, z]);
+  // l'os `from` pivote pour que son enfant `child` pointe vers `target`
+  const aim = (from, child, target) => {
+    rider.updateMatrixWorld(true);
+    const origin = at(from);
+    const turn = new THREE.Quaternion().setFromUnitVectors(at(child).sub(origin).normalize(), target.clone().sub(origin).normalize());
+    const world = from.getWorldQuaternion(new THREE.Quaternion()).premultiply(turn);
+    from.quaternion.copy(from.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));
+  };
+  // membre à deux os : le coude/genou se place à l'intersection des deux sphères, du côté du `pole`
+  const limb = (root, mid, end, target, pole) => {
+    rider.updateMatrixWorld(true);
+    const origin = at(root);
+    const upper = at(mid).distanceTo(origin);
+    const lower = at(end).distanceTo(at(mid));
+    const toTarget = target.clone().sub(origin);
+    const reach = Math.min(toTarget.length(), (upper + lower) * 0.999);
+    const direction = toTarget.normalize();
+    const along = (upper * upper - lower * lower + reach * reach) / (2 * reach);
+    const bend = pole.clone().sub(direction.clone().multiplyScalar(pole.dot(direction))).normalize();
+    aim(root, mid, origin.clone().addScaledVector(direction, along).addScaledVector(bend, Math.sqrt(Math.max(upper * upper - along * along, 0))));
+    aim(mid, end, origin.clone().addScaledVector(direction, reach));
+  };
+
+  // tourne l'os autour d'un axe du monde, sans bouger sa position
+  const turn = (node, axis, angle) => {
+    rider.updateMatrixWorld(true);
+    const world = node.getWorldQuaternion(new THREE.Quaternion()).premultiply(new THREE.Quaternion().setFromAxisAngle(axis, angle));
+    node.quaternion.copy(node.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));
+  };
+  // main refermée sur la poignée : le poignet est placé par `limb`, puis la main est orientée et les doigts enroulés (repère : doigts, travers, paume)
+  const gripFrame = (index, side) => {
+    const [x, y, z, radius, out] = grips[index];
+    const across = vec(out).normalize().negate(); // du petit doigt vers l'index : vers l'intérieur de la moto
+    const forward = vec([0, -slope, 1]).normalize();
+    forward.addScaledVector(across, -forward.dot(across)).normalize();
+    const palm = forward.clone().cross(across).multiplyScalar(side);
+    return { forward, across, palm, knuckle: vec([x, y, z]).addScaledVector(palm, -(radius + 0.012)) };
+  };
+  const wristFor = (name, index, side) => {
+    const { forward, knuckle } = gripFrame(index, side);
+    return knuckle.addScaledVector(forward, -bone(`${name}HandMiddle1`).position.length());
+  };
+  const closeHand = (name, index, side) => {
+    const { forward, across, palm } = gripFrame(index, side);
+    const hand = bone(`${name}Hand`);
+    // repère de la main dans ses propres coordonnées, avec la même convention de côté que dans le monde
+    const fingerLocal = bone(`${name}HandMiddle1`).position.clone().normalize();
+    const acrossLocal = bone(`${name}HandIndex1`).position.clone().sub(bone(`${name}HandPinky1`).position);
+    acrossLocal.addScaledVector(fingerLocal, -acrossLocal.dot(fingerLocal)).normalize();
+    const palmLocal = fingerLocal.clone().cross(acrossLocal).multiplyScalar(side);
+    const inWorld = new THREE.Matrix4().makeBasis(forward, across, palm);
+    const inHand = new THREE.Matrix4().makeBasis(fingerLocal, acrossLocal, palmLocal);
+    const world = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().multiplyMatrices(inWorld, inHand.transpose()));
+    rider.updateMatrixWorld(true);
+    hand.quaternion.copy(hand.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));
+    // chaque phalange est une corde du cercle que décrit le doigt autour de la poignée : son angle vient de sa longueur, pas d'une valeur fixe
+    const sense = Math.sign(across.clone().cross(forward).dot(palm));
+    const wrap = grips[index][3] + gripFlesh;
+    const center = vec(grips[index].slice(0, 3));
+    rider.updateMatrixWorld(true);
+    for (const finger of ['Index', 'Middle', 'Ring', 'Pinky']) {
+      const joints = [1, 2, 3].map((n) => bone(`${name}Hand${finger}${n}`));
+      const lengths = [at(joints[1]).distanceTo(at(joints[0])), at(joints[2]).distanceTo(at(joints[1]))];
+      lengths.push(lengths[1] * 0.8); // pas d'os au bout du doigt : la dernière phalange fait 0,8 de la précédente
+      const arcs = lengths.map((length) => 2 * Math.asin(Math.min(length / (2 * wrap), 1)));
+      [arcs[0] / 2, (arcs[0] + arcs[1]) / 2, (arcs[1] + arcs[2]) / 2].forEach((angle, i) => turn(joints[i], across, sense * angle));
+    }
+    // pouce : il vient de l'arrière, passe sous la poignée en tournant à l'inverse des doigts, et se pose en face de l'index
+    const thumb = [1, 2, 3].map((n) => bone(`${name}HandThumb${n}`));
+    const slot = at(bone(`${name}HandIndex1`)).sub(center).dot(across);
+    const under = palm.clone().multiplyScalar(Math.cos(thumbUnder)).addScaledVector(forward, Math.sin(thumbUnder));
+    limb(thumb[0], thumb[1], thumb[2], center.clone().addScaledVector(across, slot).addScaledVector(under, grips[index][3] + thumbFlesh), forward.clone().negate().addScaledVector(across, thumbPoleAcross));
+    turn(thumb[2], across, -sense * thumbTipRadians);
+  };
+
+  const hips = bone('Hips');
+  rider.updateMatrixWorld(true);
+  hips.position.copy(hips.parent.worldToLocal(vec(hipsAt)));
+  const spine = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head'].map(bone);
+  rider.updateMatrixWorld(true);
+  const lengths = spine.slice(0, -1).map((node, i) => at(spine[i + 1]).distanceTo(at(node)));
+  spine.slice(0, -1).forEach((node, i) => {
+    const angle = i < 3 ? lean : lean * 0.4;
+    aim(node, spine[i + 1], at(node).add(vec([0, Math.cos(angle), Math.sin(angle)]).multiplyScalar(lengths[i])));
+  });
+  // la tête reste droite devant : on annule une partie de l'inclinaison du buste
+  const head = spine[4];
+  const headWorld = head.getWorldQuaternion(new THREE.Quaternion()).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -lean * 0.4));
+  head.quaternion.copy(head.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(headWorld));
+  for (const [index, [side, name, foot]] of [[1, 'Left', feet[0]], [-1, 'Right', feet[1]]].entries()) {
+    limb(bone(`${name}Arm`), bone(`${name}ForeArm`), bone(`${name}Hand`), wristFor(name, index, side), mirror(side, elbow));
+    closeHand(name, index, side);
+    limb(bone(`${name}UpLeg`), bone(`${name}Leg`), bone(`${name}Foot`), vec(foot), mirror(side, knee));
+    aim(bone(`${name}Foot`), bone(`${name}ToeBase`), at(bone(`${name}Foot`)).add(vec(toe)));
+  }
+  rider.updateMatrixWorld(true);
+  // pose figée : plus de recalcul des matrices locales, et pas de culling sur une sphère calculée avant la pose
+  rider.traverse((node) => { node.matrixAutoUpdate = false; node.updateMatrix(); node.frustumCulled = false; });
+  return rider;
+}
+
+// une seule pose calculée par type de véhicule, clonée à chaque véhicule
+const riderTemplates = Object.fromEntries(Object.entries(riderPoses).map(([key, pose]) => {
+  const source = pose.driver ? driverSource : riderSource;
+  return [key, source && poseRider(pose.driver ? dressDriver(cloneSkinned(source)) : cloneSkinned(source), pose)];
+}));
+
+function seatPilot(body, style, bone) {
+  const [x, y, z, scale] = style.seat ?? [0, 0, 0, 1];
+  const source = riderTemplates['rider' in style ? style.rider : 'voiture'];
+  if (!source) return;
+  const pilot = cloneSkinned(source);
+  pilot.matrixAutoUpdate = true; // la pose a figé la racine du modèle : sans cela, position et échelle du siège seraient ignorées
   pilot.position.set(x, y, z);
   pilot.scale.setScalar(scale);
   pilot.traverse((node) => node.layers.set(crowdLayer));
-  body.add(pilot);
+  if (bone) {
+    // le siège est donné dans le repère de la créature au repos : on le convertit dans celui de l'os, que le pilote suit ensuite
+    body.updateMatrixWorld(true);
+    pilot.updateMatrix();
+    pilot.matrix.premultiply(body.matrixWorld).premultiply(bone.matrixWorld.clone().invert()).decompose(pilot.position, pilot.quaternion, pilot.scale);
+    bone.add(pilot);
+  } else body.add(pilot);
   return pilot;
 }
 
-function attachCarModel(template, color, mesh, body, glass) {
+function attachCarModel(template, color, mesh, body, glass, wheelNames) {
   const model = template.clone();
   const bodyNode = model.getObjectByName('body');
   const bounds = new THREE.Box3().setFromObject(bodyNode);
@@ -1243,7 +1563,7 @@ function attachCarModel(template, color, mesh, body, glass) {
     node.material = paintByColor.get(key);
   });
   body.add(bodyNode);
-  const wheels = ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'].map((name) => {
+  const wheels = wheelNames.map((name) => {
     const wheel = model.getObjectByName(name);
     wheel.traverse((node) => { node.castShadow = true; });
     const pivot = new THREE.Group().add(wheel);
@@ -1252,22 +1572,59 @@ function attachCarModel(template, color, mesh, body, glass) {
     mesh.add(pivot);
     return wheel;
   });
-  const radius = new THREE.Box3().setFromObject(wheels[0]).getSize(new THREE.Vector3()).y / 2;
+  // un rayon par roue (la roue arrière d'une moto est plus grande que l'avant) : c'est lui qui règle la vitesse de rotation
+  const radii = wheels.map((wheel) => new THREE.Box3().setFromObject(wheel).getSize(new THREE.Vector3()).y / 2);
+  wheels.forEach((wheel, i) => { wheel.userData.radius = radii[i]; });
+  const radius = radii[0];
   const paintMeshes = [];
   bodyNode.traverse((node) => { if (node.isMesh && node.material.name === 'paint') paintMeshes.push(node); });
-  return { wheels, frontPivots: [wheels[0].parent, wheels[1].parent], radius, bounds, paintMeshes };
+  // seules les roues avant des voitures (wheel_fl, wheel_fr) braquent ; la roue avant d'un deux-roues reste dans l'axe
+  const frontPivots = wheels.filter((_, i) => /^wheel_f[lr]$/.test(wheelNames[i])).map((wheel) => wheel.parent);
+  return { wheels, frontPivots, radius, bounds, paintMeshes };
+}
+
+// Une créature animée : le squelette est cloné, l'animation de ralenti est posée (repère du siège du pilote), les autres sont prêtes à fondre.
+function attachCreature(template, clips, { saddle }, body) {
+  const model = cloneSkinned(template);
+  model.traverse((node) => { if (node.isMesh) Object.assign(node, { castShadow: true, frustumCulled: false }); }); // la sphère englobante est celle de la pose de liaison
+  body.add(model);
+  const mixer = new THREE.AnimationMixer(model);
+  const actions = Object.fromEntries(clips.map((clip) => [clip.name, mixer.clipAction(clip)]));
+  actions.idle.play();
+  mixer.update(0);
+  body.updateMatrixWorld(true);
+  return { mixer, actions, state: 'idle', roarDone: false, saddle: model.getObjectByName(saddle) };
+}
+
+// Ralenti à l'arrêt, course au rythme de la vitesse, rugissement pendant une crevaison (une fois par crevaison), fondu court entre les trois.
+function animateCreature(view, car, punctured, dt) {
+  const { mixer, actions } = view.creature;
+  const { runFrom, gait, roar, fade } = view.creatureStyle;
+  const c = view.creature;
+  if (!punctured) c.roarDone = false;
+  const want = punctured && !c.roarDone ? 'roar' : car.speed > runFrom ? 'run' : 'idle';
+  if (want !== c.state) {
+    const next = actions[want].reset();
+    if (want === 'roar') Object.assign(next, { time: roar.from, timeScale: roar.rate, clampWhenFinished: true }).setLoop(THREE.LoopOnce, 1);
+    next.fadeIn(fade).play();
+    actions[c.state].fadeOut(fade);
+    c.state = want;
+  }
+  if (c.state === 'roar' && actions.roar.time >= roar.to) c.roarDone = true;
+  actions.run.timeScale = clamp(car.speed / gait.speed, gait.min, gait.max);
+  mixer.update(dt);
 }
 
 const decalRaycaster = new THREE.Raycaster();
 const decalPlacer = new THREE.Object3D();
 
-function buildDoorDecal(paintMeshes, side, [y, z], material) {
+function buildDoorDecal(paintMeshes, side, [y, z], material, size) {
   decalRaycaster.set(new THREE.Vector3(side * 5, y, z), new THREE.Vector3(-side, 0, 0));
   const [hit] = decalRaycaster.intersectObjects(paintMeshes, false);
   if (!hit) return null;
   decalPlacer.position.copy(hit.point);
   decalPlacer.lookAt(hit.point.clone().add(hit.face.normal.clone().transformDirection(hit.object.matrixWorld)));
-  const decal = new THREE.Mesh(new DecalGeometry(hit.object, hit.point, decalPlacer.rotation, new THREE.Vector3(0.5, 0.5, 0.4)), material);
+  const decal = new THREE.Mesh(new DecalGeometry(hit.object, hit.point, decalPlacer.rotation, new THREE.Vector3(size, size, size * 0.8)), material);
   decal.renderOrder = 1;
   return decal;
 }
@@ -1294,17 +1651,22 @@ function buildCarView(car, index) {
   const addBox = (size, position, material) => addPart(new THREE.BoxGeometry(...size), position, material);
 
   const materials = { paint, dark, glass, headlight };
-  const styleKey = carStyles[car.model] ? car.model : 'rallye';
+  const wanted = carStyles[car.model] ? car.model : 'rallye';
+  const styleKey = carStyles[wanted].body || carTemplates[wanted] ? wanted : 'rallye'; // les deux-roues n'ont pas de forme de secours
   const style = carStyles[styleKey];
   const template = carTemplates[styleKey];
   let wheels = [];
   let frontPivots = [];
   let radius = wheelRadius;
-  let tailZ = style.tail[1];
+  let tailZ = style.tail?.[1] ?? 0; // les deux-roues n'ont pas de forme de secours, donc pas de `tail`
   let flankX = 0.96;
   let paintMeshes = [];
-  if (template) {
-    const model = attachCarModel(template, car.color, mesh, body, glass);
+  let creature = null;
+  if (template && style.creature) {
+    creature = attachCreature(template, carGltfs[styleKey].animations, style.creature, body);
+    tailZ = style.creature.tailZ;
+  } else if (template) {
+    const model = attachCarModel(template, car.color, mesh, body, glass, style.wheels ?? ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr']);
     ({ wheels, frontPivots, radius, paintMeshes } = model);
     tailZ = model.bounds.min.z;
     flankX = model.bounds.max.x + 0.01;
@@ -1342,76 +1704,95 @@ function buildCarView(car, index) {
   }
   const numberMaterial = buildNumberMaterial(index + 1);
   body.updateMatrixWorld(true);
-  for (const side of [-1, 1]) {
-    const decal = buildDoorDecal(paintMeshes, side, style.door, numberMaterial);
+  for (const side of style.door === null ? [] : [-1, 1]) {
+    const decal = buildDoorDecal(paintMeshes, side, style.door, numberMaterial, style.decal ?? 0.5);
     if (decal) body.add(decal);
     else addPart(new THREE.PlaneGeometry(0.5, 0.5), [side * flankX, 0.64, -0.15], numberMaterial).rotation.y = side * Math.PI / 2;
   }
 
   const flame = addPart(
     new THREE.ConeGeometry(0.16, 1.2, 8).translate(0, 0.6, 0).rotateX(-Math.PI / 2),
-    [-0.5, 0.42, tailZ],
+    [style.flame?.[0] ?? -0.5, style.flame?.[1] ?? 0.42, tailZ],
     new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff8a1f).multiplyScalar(4), transparent: true, opacity: 0.9, depthWrite: false, fog: false }),
   );
   flame.castShadow = false;
 
-  if (car.name && car.id !== ownId) mesh.add(buildNameLabel(car.name));
-  const pilot = seatPilot(body, style.seat);
+  if (car.name && car.id !== ownId) mesh.add(buildNameLabel(car.name, style.creature?.nameY));
+  const pilot = seatPilot(body, style, creature?.saddle);
   scene.add(mesh);
-  return { car, mesh, body, pilot, wheels, radius, frontPivots, rearLeftWheel: wheels[2], flame, tailLight, pitch: 0, steer: 0, lastSpeed: car.speed, lastHeading: car.heading };
+  return { car, mesh, body, pilot, creature, creatureStyle: style.creature, wheels, dustZ: style.dust && (creature ? -0.5 : Math.min(...wheels.map((wheel) => wheel.parent.position.z - (wheel.userData.radius ?? radius)))) - style.dust.back, radius, frontPivots, lean: style.lean ?? 0, dustStyle: style.dust, dust: style.dust && bikeDustFor(wanted, style.dust), rearLeftWheel: wheels[2] ?? wheels[1], flame, tailLight, pitch: 0, steer: 0, lastSpeed: car.speed, lastHeading: car.heading };
 }
 
-const dustCapacity = 500;
-const dustLife = new Float32Array(dustCapacity);
-const dustPositions = new Float32Array(dustCapacity * 3).fill(-999);
-let dustCursor = 0;
-const dustGeometry = new THREE.BufferGeometry();
-dustGeometry.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
-const dust = new THREE.Points(dustGeometry, new THREE.PointsMaterial({
-  size: 3.2, color: 0xd9b98a, transparent: true, opacity: 0.45, depthWrite: false,
-  map: new THREE.CanvasTexture(drawOnCanvas(64, 64, (context) => {
-    const glow = context.createRadialGradient(32, 32, 0, 32, 32, 32);
-    glow.addColorStop(0, 'rgba(255,255,255,1)');
-    glow.addColorStop(1, 'rgba(255,255,255,0)');
-    context.fillStyle = glow;
-    context.fillRect(0, 0, 64, 64);
-  })),
+// Nuages de poussière : un pour les voitures, un par style de deux-roues (leur gabarit est autre, voir `dust` dans carStyles).
+const dustTexture = new THREE.CanvasTexture(drawOnCanvas(64, 64, (context) => {
+  const glow = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+  glow.addColorStop(0, 'rgba(255,255,255,1)');
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+  context.fillStyle = glow;
+  context.fillRect(0, 0, 64, 64);
 }));
-dust.frustumCulled = false;
-scene.add(dust);
+const dustClouds = [];
+function applyMapDust(cloud, map) {
+  cloud.points.material.color.set(map.dust.color);
+  Object.assign(cloud.points.material, { size: map.dust.size * cloud.sizeScale, opacity: map.dust.opacity });
+}
+function createDustCloud({ capacity = 500, sizeScale = 1, rise = 1.6, decay = 0.9 } = {}) {
+  const positions = new Float32Array(capacity * 3).fill(-999);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const points = new THREE.Points(geometry, new THREE.PointsMaterial({ size: 3.2 * sizeScale, color: 0xd9b98a, transparent: true, opacity: 0.45, depthWrite: false, map: dustTexture }));
+  points.frustumCulled = false;
+  scene.add(points);
+  const cloud = { points, positions, life: new Float32Array(capacity), cursor: 0, capacity, sizeScale, rise, decay };
+  dustClouds.push(cloud);
+  if (activeMap) applyMapDust(cloud, activeMap);
+  return cloud;
+}
+const dust = createDustCloud();
+const bikeDusts = {};
+const bikeDustFor = (styleKey, { size, rise, decay }) => (bikeDusts[styleKey] ??= createDustCloud({ capacity: 150, sizeScale: size, rise, decay }));
 
-function emitDust(x, y, z) {
-  dustPositions.set([x + Math.random() - 0.5, y + 0.3, z + Math.random() - 0.5], dustCursor * 3);
-  dustLife[dustCursor] = 1;
-  dustCursor = (dustCursor + 1) % dustCapacity;
+function emitDust(cloud, x, y, z, spread = 1, lift = 0.3) {
+  cloud.positions.set([x + (Math.random() - 0.5) * spread, y + lift, z + (Math.random() - 0.5) * spread], cloud.cursor * 3);
+  cloud.life[cloud.cursor] = 1;
+  cloud.cursor = (cloud.cursor + 1) % cloud.capacity;
 }
 
 function updateDust(dt) {
-  for (let i = 0; i < dustCapacity; i++) {
-    if (dustLife[i] <= 0) continue;
-    dustLife[i] -= dt * 0.9;
-    dustPositions[i * 3 + 1] = dustLife[i] > 0 ? dustPositions[i * 3 + 1] + dt * 1.6 : -999;
+  for (const cloud of dustClouds) {
+    for (let i = 0; i < cloud.capacity; i++) {
+      if (cloud.life[i] <= 0) continue;
+      cloud.life[i] -= dt * cloud.decay;
+      cloud.positions[i * 3 + 1] = cloud.life[i] > 0 ? cloud.positions[i * 3 + 1] + dt * cloud.rise : -999;
+    }
+    cloud.points.geometry.attributes.position.needsUpdate = true;
   }
-  dustGeometry.attributes.position.needsUpdate = true;
 }
+
+const maxWheelStep = 0.3; // rad par image (17°) : sous la moitié du pas des motifs les plus fins des jantes (huit branches : 22,5°), donc sans repliement
 
 function updateCarView(view, time, dt) {
   if (view.pilot) view.pilot.visible = view.mesh.position.distanceTo(camera.position) < pilotVisibleDistance;
   const { car, mesh } = view;
   const punctured = car.penalty > 0;
-  const fishtail = punctured ? Math.sin(time * 20) * 0.12 * Math.min(1, car.speed / 15) : 0;
+  const sagging = punctured && !view.creature; // la crevaison affaisse une voiture ; le T-Rex rugit à la place
+  const fishtail = sagging ? Math.sin(time * 20) * 0.12 * Math.min(1, car.speed / 15) : 0;
   const sinHeading = Math.sin(car.heading);
   const cosHeading = Math.cos(car.heading);
   const ground = (dx, dz) => terrainHeight(car.x + dx, car.z + dz);
   const y = ground(0, 0) + roadLift;
   mesh.position.set(car.x, y, car.z);
   mesh.rotation.set(
-    -Math.atan2(ground(sinHeading * 2, cosHeading * 2) - ground(-sinHeading * 2, -cosHeading * 2), 4) - (punctured ? 0.045 : 0),
+    -Math.atan2(ground(sinHeading * 2, cosHeading * 2) - ground(-sinHeading * 2, -cosHeading * 2), 4) - (sagging ? 0.045 : 0),
     car.heading + fishtail,
-    Math.atan2(ground(cosHeading, -sinHeading) - ground(-cosHeading, sinHeading), 2) - (punctured ? 0.07 : 0),
+    Math.atan2(ground(cosHeading, -sinHeading) - ground(-cosHeading, sinHeading), 2) - (sagging ? 0.07 : 0),
   );
-  for (const wheel of view.wheels) wheel.rotation.x += (car.speed * dt) / view.radius;
-  view.rearLeftWheel.scale.y = punctured ? 0.6 : 1;
+  // deux-roues : à 22 m/s la roue avant tournait de ~73° par image, soit presque le pas des cinq branches de sa jante (72°) : effet « roue de chariot », elle tremblait au lieu de tourner.
+  // On plafonne donc le pas visible par image (la roue n'est plus fidèle à la vitesse au-delà, mais elle tourne franchement dans le bon sens).
+  const spinLimit = view.lean ? maxWheelStep : Infinity;
+  for (const wheel of view.wheels) wheel.rotation.x += clamp((car.speed * dt) / (wheel.userData.radius ?? view.radius), -spinLimit, spinLimit);
+  if (view.rearLeftWheel) view.rearLeftWheel.scale.y = punctured ? 0.6 : 1;
+  if (view.creature) animateCreature(view, car, punctured, dt);
 
   const elapsed = Math.max(dt, 0.001);
   const acceleration = (car.speed - view.lastSpeed) / elapsed;
@@ -1421,18 +1802,24 @@ function updateCarView(view, time, dt) {
   const ease = 1 - Math.exp(-dt * 8);
   view.pitch += (clamp(-acceleration * 0.004, -0.06, 0.08) - view.pitch) * ease;
   view.steer += (clamp(turnRate * 0.6, -0.45, 0.45) - view.steer) * ease;
-  view.body.rotation.set(view.pitch, 0, view.steer * 0.12);
+  // deux-roues : tout le véhicule (roues et pilote compris) s'incline vers l'intérieur du virage ; voitures : léger roulis de la caisse seule
+  if (view.lean) mesh.rotation.z += view.steer * view.lean;
+  view.body.rotation.set(view.pitch, 0, view.lean ? 0 : view.steer * 0.12);
   view.body.position.y = Math.sin(time * 31 + car.lane) * 0.012 * Math.min(1, car.speed / 30);
   for (const pivot of view.frontPivots) pivot.rotation.y = view.steer;
 
   const turbo = turboLevel(car);
-  view.flame.visible = turbo > 0 && car.speed > 10;
+  view.flame.visible = !view.creature && turbo > 0 && car.speed > 10;
   view.flame.scale.z = turbo * (0.6 + Math.random() * 0.5);
   view.tailLight.emissiveIntensity = punctured ? 4 : 1.2;
 
-  const dustRate = (car.speed * 0.5 + (punctured ? 45 : 0)) * activeMap.dust.rate;
-  if ((car.speed > 5 || punctured) && Math.random() < dustRate * dt) {
-    emitDust(car.x - sinHeading * 2.2, y, car.z - cosHeading * 2.2);
+  const bikeDust = view.dustStyle;
+  const dustRate = (car.speed * 0.5 + (sagging ? 45 : 0)) * activeMap.dust.rate * (bikeDust?.rate ?? 1);
+  if ((car.speed > 5 || sagging) && Math.random() < dustRate * dt) {
+    if (bikeDust) {
+      // deux-roues : au sol, juste derrière le bord arrière du pneu (le nuage ne doit pas recouvrir la roue vue de la caméra de poursuite)
+      emitDust(view.dust, car.x + sinHeading * view.dustZ, y, car.z + cosHeading * view.dustZ, bikeDust.spread, 0.1);
+    } else emitDust(dust, car.x - sinHeading * 2.2, y, car.z - cosHeading * 2.2);
   }
 }
 
@@ -1515,9 +1902,9 @@ function renderMirror(car) {
   renderer.setScissorTest(true);
   renderer.setScissor(x, bottom, width, height);
   renderer.setViewport(x, bottom, width, height);
-  dust.visible = false;
+  for (const cloud of dustClouds) cloud.points.visible = false;
   renderer.render(scene, mirrorCamera);
-  dust.visible = true;
+  for (const cloud of dustClouds) cloud.points.visible = true;
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, innerWidth, innerHeight);
   Object.assign(element('mirrorFrame').style, { left: `${x - 3}px`, top: `${y - 3}px`, width: `${width + 6}px`, height: `${height + 6}px` });
@@ -1570,6 +1957,8 @@ let lobbyPlayers = [];
 let hostId = null;
 let botsEnabled = true;
 let punctureSeconds = 2;
+let textTheme = 'tous';
+let polesCount = 0;
 let clockOffset = 0;
 let ownToken = null;
 let pendingKeys = [];
@@ -1620,9 +2009,6 @@ function chooseSkin(choice) {
   showSkinChoices();
 }
 
-let chosenMap = 'foret';
-try { chosenMap = localStorage.getItem('map') || chosenMap; } catch {}
-if (!maps[chosenMap]) chosenMap = 'foret';
 
 function showMapChoices() {
   for (const button of element('mapChoices').children) markSelected(button, button.dataset.map === chosenMap);
@@ -1828,7 +2214,13 @@ function updateHostControls(visible, raceExists) {
   controls.hidden = !visible;
   element('botsEnabled').checked = botsEnabled;
   element('botsEnabled').disabled = !isHost;
-  for (const button of controls.querySelectorAll('button[data-seconds], button[data-map]')) button.disabled = !isHost;
+  for (const button of controls.querySelectorAll('button[data-seconds], button[data-map], button[data-theme]')) button.disabled = !isHost;
+  for (const button of element('textTheme').querySelectorAll('button')) {
+    const empty = button.dataset.theme === 'poles' && polesCount === 0;
+    markSelected(button, button.dataset.theme === textTheme);
+    button.disabled = !isHost || empty;
+    button.title = empty ? 'Aucun texte pour l’instant' : '';
+  }
   for (const button of element('difficulty').querySelectorAll('button')) markSelected(button, Number(button.dataset.seconds) === punctureSeconds);
   for (const button of element('hostMaps').querySelectorAll('button')) markSelected(button, maps[button.dataset.map] === activeMap);
   element('startButton').hidden = !isHost;
@@ -1944,6 +2336,8 @@ function applySnapshot(remote) {
   hostId = remote.hostId;
   botsEnabled = remote.botsEnabled;
   punctureSeconds = remote.punctureSeconds;
+  textTheme = remote.textTheme;
+  polesCount = remote.polesCount;
   applyMap(remote.map);
   if (remote.startAt !== race.startAt) adoptRace(remote);
   for (const { id, typed, punctures, penaltyUntil, finished, finishTime, unranked } of remote.cars) {
@@ -2000,6 +2394,12 @@ element('difficulty').addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
   post('/settings', { token: ownToken, punctureSeconds: Number(button.dataset.seconds) });
+  button.blur();
+});
+element('textTheme').addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  post('/settings', { token: ownToken, textTheme: button.dataset.theme });
   button.blur();
 });
 element('hostMaps').addEventListener('click', (event) => {
